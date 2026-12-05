@@ -1,6 +1,7 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { submitLead } from "@/lib/leadService";
+import { trackFormStart, trackGenerateLead } from "@/lib/analytics";
 import "../../../public/assets/css/premium-products.css";
 
 export default function Page() {
@@ -14,20 +15,27 @@ export default function Page() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
-  const [statusType, setStatusType] = useState(""); // "success" or "danger"
+  const [statusType, setStatusType] = useState(""); // "success" | "warning" | "danger"
+  const formStartedRef = useRef(false);
 
   const handleChange = (e) => {
+    if (!formStartedRef.current) {
+      formStartedRef.current = true;
+      trackFormStart("contact_us_form");
+    }
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setStatusMsg("");
+    setStatusType("");
 
     // Validate required fields
-    if (!formData.name || !formData.email || !formData.mobile || !formData.location || !formData.industry) {
+    if (!formData.name.trim() || !formData.email.trim() || !formData.mobile.trim() || !formData.location.trim() || !formData.industry.trim()) {
       setStatusType("danger");
       setStatusMsg("Please fill in all required fields.");
       setSubmitting(false);
@@ -40,31 +48,47 @@ export default function Page() {
       contact: formData.mobile,
       location: formData.location,
       industry: formData.industry,
+      service: formData.industry,
       message: formData.remark,
       company: "N/A",
       firm: "N/A",
+      source: "/contact-us",
     };
 
-    // Instant feedback to user
-    setStatusType("success");
-    setStatusMsg("Thank you! Your message has been sent successfully. Our engineering team will get back to you shortly.");
-    
-    // Clear form
-    setFormData({
-      name: "",
-      mobile: "",
-      email: "",
-      industry: "",
-      location: "",
-      remark: "",
-    });
+    try {
+      const result = await submitLead(submissionPayload);
 
-    // Send payload into Firestore and trigger email
-    submitLead(submissionPayload).catch((err) => {
+      if (result?.success && result?.serverConfirmed) {
+        setStatusType("success");
+        setStatusMsg("Thank you! Your message has been sent successfully. Our engineering team will get back to you shortly.");
+        trackGenerateLead({
+          formName: "contact_us_form",
+          serviceInterest: formData.industry,
+          leadSource: "/contact-us",
+        });
+        formStartedRef.current = false;
+        setFormData({
+          name: "",
+          mobile: "",
+          email: "",
+          industry: "",
+          location: "",
+          remark: "",
+        });
+      } else if (result?.buffered) {
+        setStatusType("warning");
+        setStatusMsg(result.error || "Unable to reach our servers right now. Your enquiry is saved locally—please retry or contact us on WhatsApp.");
+      } else {
+        setStatusType("danger");
+        setStatusMsg(result?.error || "Submission failed. Please check your connection and try again.");
+      }
+    } catch (err) {
       console.error("Lead submission error:", err);
-    });
-
-    setSubmitting(false);
+      setStatusType("danger");
+      setStatusMsg("An unexpected error occurred while sending your message. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -256,7 +280,7 @@ export default function Page() {
                 </div>
                 
                 {statusMsg && (
-                  <div className={`alert alert-${statusType === "success" ? "success" : "danger"} mb-4`} role="alert" style={{ borderRadius: "12px", fontSize: "0.9rem", fontWeight: 600 }}>
+                  <div className={`alert alert-${statusType === "success" ? "success" : statusType === "warning" ? "warning" : "danger"} mb-4`} role="alert" style={{ borderRadius: "12px", fontSize: "0.9rem", fontWeight: 600 }}>
                     <i className={`fas fa-${statusType === "success" ? "check-circle" : "exclamation-triangle"} me-2`}></i>
                     {statusMsg}
                   </div>

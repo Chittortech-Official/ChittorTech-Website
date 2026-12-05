@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { OFFICIAL_WHATSAPP_URL } from "@/lib/contactConfig";
 import Link from "next/link";
 
 export default function DedicatedTechTeamsPage() {
@@ -628,7 +629,7 @@ export default function DedicatedTechTeamsPage() {
             </Link>
 
             <a
-              href="https://wa.me/919929828456?text=Hello%20ChittorTech%2C%20we%20are%20interested%20in%20deploying%20a%20dedicated%20engineering%20pod."
+              href={`${OFFICIAL_WHATSAPP_URL}?text=Hello%20ChittorTech%2C%20we%20are%20interested%20in%20deploying%20a%20dedicated%20engineering%20pod.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{

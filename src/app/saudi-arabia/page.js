@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { OFFICIAL_WHATSAPP_URL } from "@/lib/contactConfig";
 import Link from "next/link";
 
 export default function SaudiArabiaPage() {
@@ -628,7 +629,7 @@ export default function SaudiArabiaPage() {
             </Link>
 
             <a
-              href="https://wa.me/919929828456?text=Hello%20ChittorTech%2C%20we%20are%20a%20Saudi%20organization%20interested%20in%20dedicated%20engineering%20pods."
+              href={`${OFFICIAL_WHATSAPP_URL}?text=Hello%20ChittorTech%2C%20we%20are%20a%20Saudi%20organization%20interested%20in%20dedicated%20engineering%20pods.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{

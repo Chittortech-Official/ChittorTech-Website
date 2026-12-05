@@ -9,7 +9,6 @@ import technologies from "@/data/technologies.json";
 const cleanTechnologies = technologies.filter(t => t.slug !== 'vercel' && t.slug !== 'google-cloud');
 
 const TECH_ROW_1 = [
-  { slug: "antigravity", name: "Antigravity IDE", icon: "fa-solid fa-bolt", color: "#a855f7", href: "/antigravity" },
   { slug: "render", name: "Render Cloud", icon: "fa-solid fa-server", color: "#46e3b7", href: "/render" },
   { slug: "groq", name: "Groq LPU", icon: "fa-solid fa-microchip", color: "#f43f5e", href: "/groq" },
   { slug: "ga4", name: "Google Analytics 4", icon: "fa-solid fa-chart-pie", color: "#f59e0b", href: "/web-development-services" },
@@ -18,7 +17,7 @@ const TECH_ROW_1 = [
 
 const TECH_ROW_2 = [
   { slug: "cloudflare", name: "Cloudflare Pages", icon: "fa-brands fa-cloudflare", color: "#f6821f", href: "/cloudflare" },
-  { slug: "claude-ai", name: "Claude AI", icon: "fa-solid fa-brain", color: "#d97706", href: "/ai-solutions" },
+  { slug: "claude-ai", name: "Claude AI", icon: "fa-solid fa-brain", color: "#d97706", href: "/enterprise-ai-agents" },
   ...cleanTechnologies.slice(20)
 ];
 
@@ -27,7 +26,7 @@ const FEATURES = [
     icon: "fa-robot",
     title: "AI Chatbots & Support Agents",
     desc: "Intelligent 24/7 conversational AI agents for automated customer support, lead qualification, and instant booking.",
-    href: "/pos",
+    href: "/ai-chatbot-development",
     color: "#8b5cf6",
     bgColor: "rgba(139, 92, 246, 0.06)",
     borderColor: "rgba(139, 92, 246, 0.18)",
@@ -36,7 +35,7 @@ const FEATURES = [
     icon: "fa-diagram-project",
     title: "Autonomous AI Workflows",
     desc: "Automate complex enterprise business processes, multi-step operations, and data pipelines with self-learning AI.",
-    href: "/ai-solutions",
+    href: "/enterprise-ai-agents",
     color: "#4f46e5",
     bgColor: "rgba(79, 70, 229, 0.06)",
     borderColor: "rgba(79, 70, 229, 0.18)",
@@ -45,7 +44,7 @@ const FEATURES = [
     icon: "fa-brain",
     title: "RAG & Document Intelligence",
     desc: "Transform unstructured business documents, PDFs, and internal manuals into instantly searchable vector AI systems.",
-    href: "/ai-knowledge",
+    href: "/enterprise-ai-agents",
     color: "#06b6d4",
     bgColor: "rgba(6, 182, 212, 0.06)",
     borderColor: "rgba(6, 182, 212, 0.18)",
@@ -81,18 +80,13 @@ const FEATURES = [
 
 const INDUSTRIES = [
   { icon: "fa-landmark", label: "Government & E-Governance", href: "/government-egovernance-solutions", color: "#2563eb" },
-  { icon: "fa-cart-shopping", label: "Supermarkets & Retail", href: "/supermarket", color: "#8b5cf6" },
-  { icon: "fa-shirt", label: "Apparel & Garments", href: "/garments", color: "#ec4899" },
+  { icon: "fa-cart-shopping", label: "Supermarkets & Retail", href: "/smart-retail", color: "#8b5cf6" },
   { icon: "fa-hospital", label: "Hospitals & Healthcare", href: "/hospitals", color: "#06b6d4" },
-  { icon: "fa-pills", label: "Pharma & Life Sciences", href: "/pharma", color: "#10b981" },
   { icon: "fa-graduation-cap", label: "Education & EdTech", href: "/schools-educational-institutions", color: "#f59e0b" },
   { icon: "fa-industry", label: "Smart Manufacturing", href: "/ai-manufacturing", color: "#6366f1" },
   { icon: "fa-mobile-screen", label: "Electronics & Hardware", href: "/electronics-smartphones", color: "#3b82f6" },
-  { icon: "fa-shoe-prints", label: "Footwear & Fashion", href: "/footwear-store", color: "#14b8a6" },
-  { icon: "fa-store", label: "Kirana & FMCG", href: "/kirana-store", color: "#84cc16" },
   { icon: "fa-truck-fast", label: "Logistics & Supply", href: "/logistics", color: "#f97316" },
   { icon: "fa-building", label: "B2B Enterprise", href: "/industrial-products", color: "#a855f7" },
-  { icon: "fa-book-open", label: "Publishing & Media", href: "/book-store", color: "#0284c7" },
 ];
 
 /* ── Dynamic Technology Stack Tabs Data ── */
@@ -109,7 +103,7 @@ const TABS = [
       "Omnichannel deployment: Web, WhatsApp & Mobile Apps",
       "Autonomous workflow triggers & zero maintenance"
     ],
-    href: "/pos",
+    href: "/ai-chatbot-development",
     accent: "#8b5cf6",
     metrics: [
       { val: "70%", lbl: "Ticket Deflection" },
@@ -155,7 +149,7 @@ const TABS = [
       "Exact citation links and source attribution",
       "Supports PDF, DOCX, CSV, SQL, & Live Webhooks"
     ],
-    href: "/ai-knowledge",
+    href: "/enterprise-ai-agents",
     accent: "#06b6d4",
     metrics: [
       { val: "< 80ms", lbl: "Vector Latency" },

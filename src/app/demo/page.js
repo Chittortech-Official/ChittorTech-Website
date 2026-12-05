@@ -1,6 +1,7 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { submitLead } from "@/lib/leadService";
+import { trackFormStart, trackDemoRequest } from "@/lib/analytics";
 import "../../../public/assets/css/premium-products.css";
 
 export default function DemoPage() {
@@ -14,19 +15,26 @@ export default function DemoPage() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
-  const [statusType, setStatusType] = useState("");
+  const [statusType, setStatusType] = useState(""); // "success" | "warning" | "danger"
+  const formStartedRef = useRef(false);
 
   const handleChange = (e) => {
+    if (!formStartedRef.current) {
+      formStartedRef.current = true;
+      trackFormStart("demo_request_form");
+    }
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setStatusMsg("");
+    setStatusType("");
 
-    if (!formData.name || !formData.email || !formData.mobile || !formData.location) {
+    if (!formData.name.trim() || !formData.email.trim() || !formData.mobile.trim() || !formData.location.trim()) {
       setStatusType("danger");
       setStatusMsg("Please fill in all required fields.");
       setSubmitting(false);
@@ -39,28 +47,43 @@ export default function DemoPage() {
       contact: formData.mobile,
       location: formData.location,
       industry: formData.industry,
+      service: formData.industry,
       message: `[DEMO REQUEST] ` + (formData.remark || ""),
       company: "N/A",
       firm: "N/A",
+      source: "/demo",
     };
 
-    setStatusType("success");
-    setStatusMsg("Thank you! Your demo request has been received. Our team will contact you within 24 hours.");
+    try {
+      const result = await submitLead(submissionPayload);
 
-    setFormData({
-      name: "",
-      mobile: "",
-      email: "",
-      industry: "ERP & POS Software",
-      location: "",
-      remark: "",
-    });
-
-    submitLead(submissionPayload).catch((err) => {
+      if (result?.success && result?.serverConfirmed) {
+        setStatusType("success");
+        setStatusMsg("Thank you! Your demo request has been received. Our team will contact you within 24 hours.");
+        trackDemoRequest({ serviceInterest: formData.industry });
+        formStartedRef.current = false;
+        setFormData({
+          name: "",
+          mobile: "",
+          email: "",
+          industry: "ERP & POS Software",
+          location: "",
+          remark: "",
+        });
+      } else if (result?.buffered) {
+        setStatusType("warning");
+        setStatusMsg(result.error || "Unable to reach our servers right now. Your demo request is saved locally—please retry or contact us on WhatsApp.");
+      } else {
+        setStatusType("danger");
+        setStatusMsg(result?.error || "Submission failed. Please check your connection and try again.");
+      }
+    } catch (err) {
       console.error("Demo lead submission error:", err);
-    });
-
-    setSubmitting(false);
+      setStatusType("danger");
+      setStatusMsg("An unexpected error occurred while submitting your demo request. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

@@ -15,6 +15,7 @@ import Chatbot from "@/components/Chatbot";
 import TrialModal from "@/components/TrialModal";
 import SliderInitializer from "@/components/SliderInitializer";
 import WhatsAppFloatingWidget from "@/components/WhatsAppFloatingWidget";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 
 export const metadata = {
   metadataBase: new URL("https://chittortech.in"),
@@ -405,6 +406,7 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body>
+        <AnalyticsTracker />
         <SliderInitializer />
         <Header />
         <main>{children}</main>

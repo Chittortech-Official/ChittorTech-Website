@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { OFFICIAL_WHATSAPP_URL } from "@/lib/contactConfig";
 import Link from "next/link";
 
 export default function TimezoneOverlapPage() {
@@ -574,7 +575,7 @@ export default function TimezoneOverlapPage() {
             </Link>
 
             <a
-              href="https://wa.me/919929828456?text=Hello%20ChittorTech%2C%20we%20are%20interested%20in%20learning%20more%20about%20your%20follow-the-sun%20engineering%20model."
+              href={`${OFFICIAL_WHATSAPP_URL}?text=Hello%20ChittorTech%2C%20we%20are%20interested%20in%20learning%20more%20about%20your%20follow-the-sun%20engineering%20model.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{

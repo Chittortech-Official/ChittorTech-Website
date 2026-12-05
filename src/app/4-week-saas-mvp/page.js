@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { OFFICIAL_WHATSAPP_URL } from "@/lib/contactConfig";
 import Link from "next/link";
 
 export default function FourWeekSaaSMVPPage() {
@@ -608,7 +609,7 @@ export default function FourWeekSaaSMVPPage() {
             </Link>
 
             <a
-              href="https://wa.me/919929828456?text=Hello%20ChittorTech%2C%20I%20have%20a%20SaaS%20idea%20and%20want%20to%20launch%20it%20in%20a%204-week%20sprint."
+              href={`${OFFICIAL_WHATSAPP_URL}?text=Hello%20ChittorTech%2C%20I%20have%20a%20SaaS%20idea%20and%20want%20to%20launch%20it%20in%20a%204-week%20sprint.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{

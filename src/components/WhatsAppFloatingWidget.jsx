@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { OFFICIAL_WHATSAPP_NUMBER } from "@/lib/contactConfig";
 
 export default function WhatsAppFloatingWidget() {
   const pathname = usePathname();
@@ -94,7 +95,7 @@ export default function WhatsAppFloatingWidget() {
 
   if (!isVisible) return null;
 
-  const whatsappNumber = "917597451057";
+  const whatsappNumber = OFFICIAL_WHATSAPP_NUMBER;
   const defaultMessage = encodeURIComponent(
     "Hello ChittorTech team, I want to get a personalized project quote and consultation for my business."
   );

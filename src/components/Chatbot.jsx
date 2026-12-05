@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { submitLead } from "@/lib/leadService";
+import { trackDemoRequest } from "@/lib/analytics";
 
 function getPageAwareDetails(pathname, userName = "") {
   const nameGreeting = userName ? ` ${userName}` : "";
@@ -353,7 +354,10 @@ export default function Chatbot() {
     };
 
     try {
-      await submitLead(meetingPayload);
+      const result = await submitLead(meetingPayload);
+      if (result?.success && result?.serverConfirmed) {
+        trackDemoRequest({ serviceInterest: meetingService });
+      }
     } catch (err) {
       console.error("Meeting lead submission error:", err);
     }

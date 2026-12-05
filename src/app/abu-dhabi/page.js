@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { OFFICIAL_WHATSAPP_URL } from "@/lib/contactConfig";
 import Link from "next/link";
 
 export default function AbuDhabiInternetSolutionsPage() {
@@ -272,7 +273,7 @@ export default function AbuDhabiInternetSolutionsPage() {
             </Link>
 
             <a
-              href="https://wa.me/919929828456?text=Hi%20ChittorTech,%20we%20are%20in%20Abu%20Dhabi%20and%20looking%20for%20web%20development/AI%20solutions."
+              href={`${OFFICIAL_WHATSAPP_URL}?text=Hi%20ChittorTech,%20we%20are%20in%20Abu%20Dhabi%20and%20looking%20for%20web%20development/AI%20solutions.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{
@@ -652,7 +653,7 @@ export default function AbuDhabiInternetSolutionsPage() {
             </Link>
 
             <a
-              href="https://wa.me/919929828456?text=Hi%20ChittorTech,%20we%20want%20to%20discuss%20web%20development%20or%20AI%20solutions%20in%20Abu%20Dhabi."
+              href={`${OFFICIAL_WHATSAPP_URL}?text=Hi%20ChittorTech,%20we%20want%20to%20discuss%20web%20development%20or%20AI%20solutions%20in%20Abu%20Dhabi.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{

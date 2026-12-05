@@ -16,13 +16,16 @@ import {
   arrayUnion,
 } from "firebase/firestore";
 
+import { getStoredAttribution } from "./analytics";
+
 const PENDING_LEADS_KEY = "chittortech_pending_leads_buffer";
 
 /**
  * Save lead into browser localStorage if cloud write fails or device is offline.
+ * Returns true if buffered successfully, false otherwise.
  */
 function bufferLeadLocally(leadPayload, rawFormData) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") return false;
   try {
     const raw = localStorage.getItem(PENDING_LEADS_KEY);
     const list = raw ? JSON.parse(raw) : [];
@@ -37,8 +40,10 @@ function bufferLeadLocally(leadPayload, rawFormData) {
     });
     localStorage.setItem(PENDING_LEADS_KEY, JSON.stringify(list));
     console.info("🛡️ [LeadBuffer] Lead safely stored in local browser buffer. Will auto-sync when online.");
+    return true;
   } catch (err) {
     console.warn("Could not write lead to local buffer:", err);
+    return false;
   }
 }
 
@@ -116,7 +121,8 @@ if (typeof window !== "undefined") {
  */
 export async function submitLead(formData) {
   const currentPath = typeof window !== "undefined" ? window.location.pathname : "";
-  
+  const attribution = getStoredAttribution();
+
   const leadPayload = {
     name: formData.name?.trim() || "N/A",
     email: formData.email?.trim() || "N/A",
@@ -128,6 +134,7 @@ export async function submitLead(formData) {
     message: formData.message?.trim() || "No details provided.",
     service: formData.service?.trim() || "",
     source: formData.source || currentPath || "Direct Website Form",
+    attribution: Object.keys(attribution).length > 0 ? attribution : null,
     status: "new", // "new" | "contacted" | "qualified" | "converted" | "lost"
     notes: "",
     createdAt: serverTimestamp(),
@@ -136,6 +143,7 @@ export async function submitLead(formData) {
 
   let firestoreDocId = null;
   let firestoreSuccess = false;
+  let apiSuccess = false;
 
   // 1. Commit to Firestore
   try {
@@ -143,43 +151,78 @@ export async function submitLead(formData) {
     const docRef = await addDoc(leadsCollection, leadPayload);
     firestoreDocId = docRef.id;
     firestoreSuccess = true;
-    
+
     // If this succeeded, also check if any older buffered leads need flushing
     flushBufferedLeads();
   } catch (err) {
-    console.error("Firestore lead save error (saving to local browser buffer):", err);
-    // Emergency safety net: buffer locally in visitor's browser
-    bufferLeadLocally(leadPayload, formData);
+    console.error("Firestore lead save error:", err);
   }
 
-  // 2. Trigger Lead Ingestion & Dispatch via Vercel Serverless (in background, non-blocking)
+  // 2. Trigger Lead Ingestion & Dispatch via Vercel Serverless (awaited with timeout)
   try {
-    fetch("/api/leads", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: leadPayload.name,
-        email: leadPayload.email,
-        contact: leadPayload.contact,
-        company: leadPayload.company,
-        industry: leadPayload.industry,
-        firm: leadPayload.firm,
-        location: leadPayload.location,
-        message: leadPayload.message,
-        firestoreId: firestoreDocId,
-        source: leadPayload.source,
-      }),
-    }).catch((emailErr) => {
-      console.warn("Vercel lead ingestion notice (lead is safely stored in Firestore):", emailErr);
-    });
-  } catch (e) {
-    console.warn("Background fetch trigger error:", e);
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller ? controller.signal : undefined,
+        body: JSON.stringify({
+          name: leadPayload.name,
+          email: leadPayload.email,
+          contact: leadPayload.contact,
+          company: leadPayload.company,
+          industry: leadPayload.industry,
+          firm: leadPayload.firm,
+          location: leadPayload.location,
+          service: leadPayload.service,
+          message: leadPayload.message,
+          firestoreId: firestoreDocId,
+          source: leadPayload.source,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        if (json?.success) {
+          apiSuccess = true;
+          if (!firestoreDocId && json.id) {
+            firestoreDocId = json.id;
+          }
+        }
+      }
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  } catch (emailErr) {
+    console.warn("Server lead ingestion notice:", emailErr);
   }
+
+  const serverConfirmed = firestoreSuccess || apiSuccess;
+
+  if (serverConfirmed) {
+    return {
+      success: true,
+      serverConfirmed: true,
+      id: firestoreDocId,
+      buffered: false,
+      firestoreSuccess,
+      apiConfirmed: apiSuccess,
+    };
+  }
+
+  // Emergency safety net: buffer locally only if both Firestore and /api/leads failed
+  const bufferedOk = bufferLeadLocally(leadPayload, formData);
 
   return {
-    success: true, // Always return success to user since lead is guaranteed saved either in Firestore or LocalBuffer
-    id: firestoreDocId,
-    buffered: !firestoreSuccess,
+    success: false,
+    serverConfirmed: false,
+    id: null,
+    buffered: bufferedOk,
+    firestoreSuccess: false,
+    apiConfirmed: false,
+    error: bufferedOk
+      ? "We could not reach our servers right now. Your enquiry is saved locally in this browser—please retry or message us on WhatsApp."
+      : "Submission failed due to a network or server error. Please try again or contact us on WhatsApp.",
   };
 }
 

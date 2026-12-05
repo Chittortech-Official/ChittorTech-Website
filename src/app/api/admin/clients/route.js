@@ -6,7 +6,11 @@ function getTransporter() {
   const smtpHost = process.env.SMTP_HOST || "smtpout.secureserver.net";
   const smtpPort = Number(process.env.SMTP_PORT) || 465;
   const smtpUser = process.env.SMTP_USER || "business@chittortech.in";
-  const smtpPass = process.env.SMTP_PASS || "Kush2516@";
+  const smtpPass = process.env.SMTP_PASS;
+
+  if (!smtpPass) {
+    throw new Error("Server SMTP_PASS environment variable is not configured.");
+  }
 
   return nodemailer.createTransport({
     host: smtpHost,

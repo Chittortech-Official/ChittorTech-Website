@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { submitLead } from "@/lib/leadService";
+import { trackFormStart, trackGenerateLead } from "@/lib/analytics";
 
 export default function TrialModal() {
   const [formData, setFormData] = useState({
@@ -22,6 +23,7 @@ export default function TrialModal() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
+  const formStartedRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
@@ -265,6 +267,10 @@ export default function TrialModal() {
   };
 
   const handleChange = (e) => {
+    if (!formStartedRef.current) {
+      formStartedRef.current = true;
+      trackFormStart("trial_modal_form");
+    }
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
@@ -321,10 +327,21 @@ export default function TrialModal() {
       }
     }, 2500);
 
-    // 5. Send payload into Firestore and trigger email
-    submitLead(submissionPayload).catch((err) => {
-      console.error("Lead submission error:", err);
-    });
+    // 5. Send payload into Firestore and trigger email; fire GA4 only on server-confirmed lead
+    submitLead(submissionPayload)
+      .then((result) => {
+        if (result?.success && result?.serverConfirmed) {
+          trackGenerateLead({
+            formName: "trial_modal_form",
+            serviceInterest: submissionPayload.industry || "consultation",
+            leadSource: pathname || "/trial-modal",
+          });
+          formStartedRef.current = false;
+        }
+      })
+      .catch((err) => {
+        console.error("Lead submission error:", err);
+      });
 
     setSubmitting(false);
   };

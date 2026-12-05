@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { OFFICIAL_WHATSAPP_URL } from "@/lib/contactConfig";
 import Link from "next/link";
 
 export default function GlobalHubTemplate({ hub }) {
@@ -559,7 +560,7 @@ export default function GlobalHubTemplate({ hub }) {
             </Link>
 
             <a
-              href="https://wa.me/919929828456?text=Hi%20ChittorTech,%20I%20am%20interested%20in%20dedicated%20engineering%20for%20our%20project."
+              href={`${OFFICIAL_WHATSAPP_URL}?text=Hi%20ChittorTech,%20I%20am%20interested%20in%20dedicated%20engineering%20for%20our%20project.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{
