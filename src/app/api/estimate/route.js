@@ -41,6 +41,7 @@ PRICING CALIBRATION GUIDELINE (IN INDIAN RUPEES ₹ INR):
 - Custom ERP / Invoicing / CRM / Dharamshala / Hotel Portal: ₹35,000 - ₹80,000 (3 - 6 weeks)
 - Full-Stack Mobile App (Android/iOS) + Admin Hub: ₹40,000 - ₹95,000 (4 - 8 weeks)
 - Custom AI Agents / Enterprise Chatbots / RAG: ₹30,000 - ₹75,000 (2 - 5 weeks)
+- Hardware Services & IT Infrastructure (computers, servers, networking, CCTV, biometric, UPS, AMC, retail POS, smart office, industrial IoT, procurement): NEVER invent fixed hardware prices. Always state that hardware pricing, availability, and delivery timelines are enquiry-based and confirmed after site/requirement assessment (set costEstimation.min = 0, max = 0, formatted = "Enquiry-Based Quotation").
 
 CRITICAL INSTRUCTION:
 You MUST output ONLY a valid, parseable JSON object without markdown fences, comments, or extra text.

@@ -133,6 +133,8 @@ export default function DemoPage() {
                       <option value="Marble & Stone Industry ERP">Marble &amp; Granite Industry ERP</option>
                       <option value="Garment & Textile POS">Garment &amp; Textile POS Software</option>
                       <option value="School Management ERP">School &amp; College Management System</option>
+                      <option value="Hardware Services & IT Infrastructure">Hardware Services &amp; IT Infrastructure</option>
+                      <option value="AMC & Technical Support">AMC &amp; Technical Support</option>
                     </select>
                   </div>
                   <div className="col-12">

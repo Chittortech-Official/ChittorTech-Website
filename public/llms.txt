@@ -71,6 +71,18 @@ Official Hub: https://chittortech.in/government-egovernance-solutions
   - Cloud Hosting & Production Deployment (https://chittortech.in/cloud-hosting-deployment)
 - **Google Play Store Publishing & Closed Testing Compliance**: End-to-end Google Play Console publishing, compliance with the official Google 12-Tester Rule (14 continuous days), target SDK 34+/35 audit, and production release access (https://chittortech.in/google-play-publishing). Milestone: 50+ apps published globally within 6 months with 100% first-attempt approval.
 - **UI/UX Engineering**: User-centric product design, design systems, modern responsive interfaces, and interactive dashboards.
+- **Hardware Services & IT Infrastructure** (https://chittortech.in/hardware-services — *enquiry-based, subject to assessment and confirmation*):
+  - Computer & IT Hardware Solutions (/hardware-services/computer-it-hardware)
+  - Server & Storage Solutions (/hardware-services/server-storage-solutions)
+  - Networking & IT Infrastructure (/hardware-services/networking-it-infrastructure)
+  - CCTV & Physical Security Solutions (/hardware-services/cctv-physical-security — lawful, authorized installation only)
+  - Biometric & Access Control Solutions (/hardware-services/biometric-access-control)
+  - UPS & IT Power Solutions (/hardware-services/ups-power-solutions)
+  - AMC & Technical Support Services (/hardware-services/amc-technical-support)
+  - Retail & Business Hardware Solutions (/hardware-services/retail-business-hardware)
+  - Smart Office & Classroom Solutions (/hardware-services/smart-office-classroom)
+  - Industrial IT & IoT Hardware (/hardware-services/industrial-it-iot-hardware)
+  - Enterprise Hardware Procurement & Deployment (/hardware-services/enterprise-procurement-deployment)
 
 ## Google Play Publishing Packages & Pricing
 - **Publish on Your Account**: ₹10,299 INR / $129 USD (one-time) — Full Play Console audit, 12 opted-in verified testers for 14 continuous days, privacy policy generation, target SDK compliance, and production release management.

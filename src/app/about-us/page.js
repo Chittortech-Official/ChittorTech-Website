@@ -534,6 +534,92 @@ export default function Page() {
         </div>
       </section>
 
+      {/* ── 6.5. Hardware & Integrated Technology Positioning ── */}
+      <section className="ab-section" style={{ background: "#f8fafc", paddingTop: "70px", paddingBottom: "70px" }}>
+        <div className="container">
+          <div className="row justify-content-center mb-5">
+            <div className="col-lg-10 text-center">
+              <h2 className="fw-bold text-dark mb-3" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                Technology for the complete business environment
+              </h2>
+              <p className="text-secondary mb-2" style={{ lineHeight: 1.75 }}>
+                ChittorTech approaches technology as a connected part of business operations. Our software and AI offerings address digital workflows, data and automation, while our hardware services portfolio helps organizations define the equipment, connectivity and power infrastructure those workflows may depend on.
+              </p>
+              <p className="text-secondary mb-0" style={{ lineHeight: 1.75 }}>
+                A technology project can begin with a website, a business application, a laboratory workflow, a reliable computer or a new workplace. We start by understanding the business need and the practical environment in which a solution will operate.
+              </p>
+            </div>
+          </div>
+
+          <h3 className="h4 fw-bold text-dark text-center mb-4">Four connected capability areas</h3>
+          <div className="row g-4 mb-5">
+            {[
+              { title: "AI and automation", desc: "Explore business automation, intelligent assistants and data-driven workflows appropriate to the requirements and available systems." },
+              { title: "Software development", desc: "Discuss websites, mobile applications, enterprise software and specialized business tools through clearly defined project scope and integration requirements." },
+              { title: "Hardware and IT infrastructure", desc: "Explore enquiry-based computers, servers, networking, authorized physical security, attendance systems, UPS, retail equipment, smart spaces, industrial IT and procurement requirements." },
+              { title: "Ongoing technology support", desc: "Discuss support, maintenance and improvement requirements appropriate to the delivered systems and agreed commercial scope." },
+            ].map((cap) => (
+              <div key={cap.title} className="col-md-6 col-lg-3">
+                <div className="ab-card h-100" style={{ padding: "24px" }}>
+                  <h4 style={{ fontSize: "1.05rem", fontWeight: "700", color: "#0f172a", marginBottom: "8px" }}>{cap.title}</h4>
+                  <p style={{ color: "#64748b", fontSize: "0.88rem", lineHeight: "1.6", margin: 0 }}>{cap.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="row g-4 mb-5">
+            <div className="col-lg-6">
+              <div className="bg-white border rounded-4 p-4 h-100 shadow-sm">
+                <h3 className="h5 fw-bold text-dark mb-2">How we approach a project</h3>
+                <p className="small text-secondary mb-0" style={{ lineHeight: 1.7 }}>
+                  Listen to the requirements; assess feasibility and compatibility; define deliverables and responsibilities; agree implementation scope; review functional acceptance; discuss long-term support. This is an approach to project planning rather than a promise that every service or delivery arrangement is already available.
+                </p>
+              </div>
+            </div>
+            <div className="col-lg-6">
+              <div className="bg-white border rounded-4 p-4 h-100 shadow-sm">
+                <h3 className="h5 fw-bold text-dark mb-2">Working responsibly</h3>
+                <p className="small text-secondary mb-0" style={{ lineHeight: 1.7 }}>
+                  We aim to keep requirements and quotations clear, avoid unsupported promises and distinguish confirmed deliverables from optional capabilities. Hardware model selection, supplier availability, installation and support commitments are confirmed for each project. Integrations requiring access to existing systems are subject to customer authorization and technical assessment.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-5 text-center">
+            <h3 className="h5 fw-bold text-dark mb-3">Explore our services</h3>
+            <div className="d-flex flex-wrap justify-content-center gap-2">
+              <Link href="/hardware-services" className="btn btn-sm btn-primary fw-semibold">Hardware Services</Link>
+              <Link href="/web-development-services" className="btn btn-sm btn-outline-primary fw-semibold">Web Development</Link>
+              <Link href="/android-application" className="btn btn-sm btn-outline-primary fw-semibold">Mobile Applications</Link>
+              <Link href="/erp" className="btn btn-sm btn-outline-primary fw-semibold">Enterprise ERP</Link>
+              <Link href="/ai-chatbot-development" className="btn btn-sm btn-outline-primary fw-semibold">AI Chatbots</Link>
+              <Link href="/contact-us" className="btn btn-sm btn-outline-secondary fw-semibold">Discuss a technology requirement</Link>
+            </div>
+          </div>
+
+          <div className="row justify-content-center">
+            <div className="col-lg-9">
+              <h3 className="h5 fw-bold text-dark mb-3">Frequently asked questions</h3>
+              <div className="d-flex flex-column gap-2">
+                {[
+                  { q: "Does ChittorTech only build software?", a: "Its service portfolio includes software, AI and enquiry-based hardware and IT infrastructure solutions." },
+                  { q: "Can hardware and software be discussed together?", a: "Yes. Device compatibility, integration and procurement scope can be evaluated within one project discussion." },
+                  { q: "Are hardware prices displayed online?", a: "Hardware requirements are quoted on an enquiry basis; availability and scope are reviewed before confirmation." },
+                  { q: "How can I contact ChittorTech?", a: "Use the official Contact Us page or the existing official phone and business enquiry channels." },
+                ].map((f) => (
+                  <details key={f.q} className="bg-white border rounded-3 p-3">
+                    <summary className="fw-bold text-dark small" style={{ cursor: "pointer" }}>{f.q}</summary>
+                    <p className="small text-muted mb-0 mt-2">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── 7. Call To Action ── */}
       <section className="ab-section" style={{ background: "#ffffff", paddingBottom: "90px" }}>
         <div className="container">

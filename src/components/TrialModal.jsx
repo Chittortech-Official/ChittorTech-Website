@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { submitLead } from "@/lib/leadService";
 import { trackFormStart, trackGenerateLead } from "@/lib/analytics";
+import { HARDWARE_SERVICES } from "@/lib/servicesConfig";
 
 export default function TrialModal() {
   const [formData, setFormData] = useState({
@@ -899,6 +900,12 @@ export default function TrialModal() {
                             <option value="Hospitality & Hotel">Hospitality & Hotel</option>
                             <option value="IT & Tech Services">IT & Tech Services</option>
                             <option value="Healthcare">Healthcare</option>
+                            <option value="Hardware Services & IT Infrastructure">Hardware Services &amp; IT Infrastructure</option>
+                            <optgroup label="Hardware Service Categories">
+                              {HARDWARE_SERVICES.map((hw) => (
+                                <option key={hw.id} value={hw.name}>{hw.name}</option>
+                              ))}
+                            </optgroup>
                             <option value="Other">Other</option>
                           </select>
                         </div>

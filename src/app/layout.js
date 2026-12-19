@@ -85,11 +85,6 @@ export default function RootLayout({ children }) {
         <meta name="geo.region" content="IN-RJ" />
         <meta name="geo.placename" content="Chittorgarh" />
         <meta name="ICBM" content="24.8887, 74.6269" />
-        <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-        <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         {/* Modern Google Fonts — Inter + Plus Jakarta Sans */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -330,6 +325,7 @@ export default function RootLayout({ children }) {
                 "Search Engine Optimization (On-Page, Technical, Off-Page, Local)",
                 "Digital Marketing & Social Media Management",
                 "Dedicated Development Pods & Engineering Teams",
+                "IT Hardware Services, Networking, CCTV, Biometric Access Control, UPS Power & AMC",
                 "Top IT Companies in Rajasthan, India"
               ],
               "hasOfferCatalog": {
@@ -382,6 +378,14 @@ export default function RootLayout({ children }) {
                       "@type": "Service",
                       "name": "Dedicated Engineering Teams",
                       "description": "Pre-vetted offshore developer pods with 100% IP transfer, agile sprints, and timezone overlap."
+                    }
+                  },
+                  {
+                    "@type": "Offer",
+                    "itemOffered": {
+                      "@type": "Service",
+                      "name": "Hardware Services & IT Infrastructure",
+                      "description": "Enquiry-based IT hardware supply and installation: computers, servers, networking, authorized CCTV, biometric access control, UPS power, AMC support, retail POS, smart office, industrial IoT, and enterprise procurement."
                     }
                   }
                 ]

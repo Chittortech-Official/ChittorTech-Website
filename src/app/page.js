@@ -76,6 +76,15 @@ const FEATURES = [
     bgColor: "rgba(245, 158, 11, 0.06)",
     borderColor: "rgba(245, 158, 11, 0.18)",
   },
+  {
+    icon: "fa-server",
+    title: "Hardware Services & IT Infra",
+    desc: "Enquiry-based computers, servers, networking, authorized CCTV, biometric access, UPS power, AMC support, POS, and procurement.",
+    href: "/hardware-services",
+    color: "#0284c7",
+    bgColor: "rgba(2, 132, 199, 0.06)",
+    borderColor: "rgba(2, 132, 199, 0.18)",
+  },
 ];
 
 const INDUSTRIES = [
@@ -1433,7 +1442,7 @@ export default function HomePage() {
                 transition: "transform 0.85s cubic-bezier(0.25, 1, 0.5, 1)"
               }}
             >
-              {HERO_SLIDES.map((slideItem) => (
+              {HERO_SLIDES.map((slideItem, slideIdx) => (
                 <div className="ct-hero-slide-item" key={slideItem.id}>
                   <div className="ct-hero-slide-grid">
 
@@ -1444,7 +1453,7 @@ export default function HomePage() {
                         <span style={{ color: slideItem.badgeColor, fontWeight: 700 }}>{slideItem.badge}</span>
                       </div>
 
-                      <h1>{slideItem.title}</h1>
+                      {slideIdx === 0 ? <h1>{slideItem.title}</h1> : <h2 className="h1">{slideItem.title}</h2>}
                       <p className="ct-hp-hero-sub">{slideItem.sub}</p>
 
                       <div className="ct-hp-hero-pills">
@@ -1509,7 +1518,7 @@ export default function HomePage() {
                           className="ct-slider-img"
                           width={800}
                           height={450}
-                          priority={true}
+                          priority={slideIdx === 0}
                         />
                       </div>
                     </div>

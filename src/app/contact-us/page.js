@@ -357,6 +357,9 @@ export default function Page() {
                           <option value="Custom LLM Fine-Tuning">Custom LLM Fine-Tuning</option>
                           <option value="Web & SaaS Development">Web &amp; SaaS Development</option>
                           <option value="SEO & Digital Growth">SEO &amp; Digital Growth</option>
+                          <option value="Hardware Services & IT Infrastructure">Hardware Services &amp; IT Infrastructure</option>
+                          <option value="CCTV, Biometric & Access Control">CCTV, Biometric &amp; Access Control</option>
+                          <option value="AMC & Technical Support">AMC &amp; Technical Support</option>
                         </select>
                       </div>
                     </div>

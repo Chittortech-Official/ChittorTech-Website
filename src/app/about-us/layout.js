@@ -1,12 +1,12 @@
 export const metadata = {
-  title: "About Us | ChittorTech — India",
-  description: "Learn about ChittorTech — a Rajasthan-based IT company delivering AI-powered software, ERP, CRM, POS, and digital solutions to businesses across...",
+  title: "About ChittorTech | AI, Software, IT & Hardware Solutions",
+  description: "Learn how ChittorTech approaches software, AI, business applications and enquiry-based hardware and IT infrastructure requirements from Chittorgarh, Rajasthan.",
   alternates: {
     canonical: "https://chittortech.in/about-us",
   },
   openGraph: {
-    title: "About Us | ChittorTech — India",
-    description: "Learn about ChittorTech — a Rajasthan-based IT company delivering AI-powered software, ERP, CRM, POS, and digital solutions to businesses across...",
+    title: "About ChittorTech | AI, Software, IT & Hardware Solutions",
+    description: "Learn how ChittorTech approaches software, AI, business applications and enquiry-based hardware and IT infrastructure requirements from Chittorgarh, Rajasthan.",
     url: "https://chittortech.in/about-us",
     siteName: "ChittorTech",
     locale: "en_IN",
@@ -16,14 +16,14 @@ export const metadata = {
         url: "/favicon.png",
         width: 512,
         height: 512,
-        alt: "About Us | ChittorTech — India",
+        alt: "About ChittorTech | AI, Software, IT & Hardware Solutions",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "About Us | ChittorTech — India",
-    description: "Learn about ChittorTech — a Rajasthan-based IT company delivering AI-powered software, ERP, CRM, POS, and digital solutions to businesses across...",
+    title: "About ChittorTech | AI, Software, IT & Hardware Solutions",
+    description: "Learn how ChittorTech approaches software, AI, business applications and enquiry-based hardware and IT infrastructure requirements from Chittorgarh, Rajasthan.",
     images: ["/favicon.png"],
   },
 };

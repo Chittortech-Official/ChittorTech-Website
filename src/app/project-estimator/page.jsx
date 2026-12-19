@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { submitLead } from "@/lib/leadService";
+import HardwareQuotationForm from "@/components/hardware/HardwareQuotationForm";
 import {
   generateDualMarketEstimate,
   MARKET_CONFIGS,
@@ -1232,6 +1233,54 @@ https://chittortech.in/project-estimator`;
 
           </div>
         )}
+
+        {/* ── PAGE 14: Hardware & IT Infrastructure Enquiry Section (Enquiry-Based, No Instant Price) ── */}
+        <section id="hardware-enquiry-mode" style={{ marginTop: "48px" }}>
+          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "20px", padding: "36px", boxShadow: "0 10px 30px rgba(15,23,42,0.05)" }}>
+            <div style={{ marginBottom: "24px" }}>
+              <span style={{ display: "inline-block", background: "#eff6ff", color: "#2563eb", fontWeight: 700, fontSize: "12px", padding: "6px 14px", borderRadius: "999px", marginBottom: "10px" }}>
+                Enquiry-Based Quotation
+              </span>
+              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 800, fontSize: "1.6rem", color: "#0f172a", marginBottom: "10px" }}>
+                Hardware &amp; IT Infrastructure
+              </h2>
+              <p style={{ color: "#475569", fontSize: "0.95rem", lineHeight: 1.7, maxWidth: "760px", marginBottom: "12px" }}>
+                Define equipment, deployment and maintenance requirements for computers, networking, power backup, retail equipment or an integrated business technology project.
+              </p>
+              <p style={{ color: "#64748b", fontSize: "0.9rem", lineHeight: 1.65, maxWidth: "760px", margin: 0 }}>
+                Hardware requirements are different from software development estimates. Exact equipment pricing depends on selected models, availability, quantity, location, installation conditions and commercial terms. Use this enquiry to describe your needs. ChittorTech will assess the project and confirm quotation scope separately.
+              </p>
+            </div>
+
+            <HardwareQuotationForm />
+
+            <div style={{ marginTop: "32px", paddingTop: "24px", borderTop: "1px solid #e2e8f0" }}>
+              <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#0f172a", marginBottom: "14px" }}>
+                Frequently asked questions — Hardware enquiries
+              </h3>
+              <div className="d-flex flex-column gap-2">
+                {[
+                  { q: "Why does hardware not show an instant price?", a: "Equipment models, quantity, availability, installation and support terms determine the quotation. A generic price could be misleading." },
+                  { q: "Can hardware and software be included in one project?", a: "Yes. Describe both requirements so compatibility and separate commercial scopes can be assessed." },
+                  { q: "Does this enquiry confirm a purchase?", a: "No. It communicates requirements; commercial acceptance happens separately." },
+                  { q: "Do I need to know the exact equipment model?", a: "No. Describe the intended use and existing environment. Specifications can be evaluated during discussion." },
+                  { q: "Can I submit a bulk purchase requirement?", a: "Yes. Supply an approximate quantity and location-wise needs." },
+                  { q: "What happens after submission?", a: "The existing lead workflow receives confirmed submissions for assessment. Quotation and timelines depend on project feasibility and availability." },
+                ].map((f) => (
+                  <details key={f.q} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "12px 16px" }}>
+                    <summary style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.9rem", cursor: "pointer" }}>{f.q}</summary>
+                    <p style={{ color: "#475569", fontSize: "0.86rem", margin: "8px 0 0" }}>{f.a}</p>
+                  </details>
+                ))}
+              </div>
+              <div className="d-flex flex-wrap gap-3 mt-4">
+                <Link href="/hardware-services" style={{ fontWeight: 700, fontSize: "0.88rem", color: "#2563eb", textDecoration: "none" }}>Explore All Hardware Services →</Link>
+                <Link href="/hardware-services/enterprise-procurement-deployment" style={{ fontWeight: 700, fontSize: "0.88rem", color: "#2563eb", textDecoration: "none" }}>Enterprise Procurement →</Link>
+                <Link href="/contact-us" style={{ fontWeight: 700, fontSize: "0.88rem", color: "#475569", textDecoration: "none" }}>Contact Us →</Link>
+              </div>
+            </div>
+          </div>
+        </section>
 
       </div>
     </div>

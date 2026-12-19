@@ -62,6 +62,32 @@ if (fs.existsSync('src/data/technologies.json')) {
   techSlugs = techData.map(t => 'technology/' + t.slug);
 }
 
+// Hardware Services Slugs (Hub + 11 Categories)
+const hardwareSlugs = [
+  'hardware-services',
+  'hardware-services/computer-it-hardware',
+  'hardware-services/server-storage-solutions',
+  'hardware-services/networking-it-infrastructure',
+  'hardware-services/cctv-physical-security',
+  'hardware-services/biometric-access-control',
+  'hardware-services/ups-power-solutions',
+  'hardware-services/amc-technical-support',
+  'hardware-services/retail-business-hardware',
+  'hardware-services/smart-office-classroom',
+  'hardware-services/industrial-it-iot-hardware',
+  'hardware-services/enterprise-procurement-deployment',
+];
+
+// Technical Advisor Subpages (preserved from commit 6926441)
+const leadershipSlugs = [
+  'leadership/navneet-sharma',
+  'leadership/ronak-sharma',
+  'leadership/ananya-sharma',
+  'leadership/ayush-sharma',
+  'leadership/divya-shaktawat',
+  'leadership/bharat-sharma',
+];
+
 const allUniquePaths = new Set();
 allUniquePaths.add(''); // Homepage
 
@@ -70,6 +96,8 @@ citySlugs.forEach(c => allUniquePaths.add(c));
 cityServiceSlugs.forEach(s => allUniquePaths.add(s));
 blogSlugs.forEach(b => allUniquePaths.add(b));
 techSlugs.forEach(t => allUniquePaths.add(t));
+hardwareSlugs.forEach(h => allUniquePaths.add(h));
+leadershipSlugs.forEach(l => allUniquePaths.add(l));
 
 // Delete any known bad paths or redirected paths (to ensure 100% 200 OK in GSC)
 ['404', 'admin', 'city', 'blog-details', 'blog-master', 'undefined', 'null', 'affiliate-marketing-app-mewari-achaar', 'omnichannel'].forEach(bad => allUniquePaths.delete(bad));
@@ -85,7 +113,7 @@ const coreServices = new Set([
   'enterprise-ai-agents', 'dedicated-tech-teams', '4-week-saas-mvp', 'timezone-overlap', 'b2b-lead-generation-services',
   'email-deliverability-services', 'dmarc-dkim-spf-setup', 'business-email-branding-bimi',
   'dns-cloudflare-management', 'email-blacklist-removal', 'cloud-hosting-deployment',
-  'trust-center'
+  'trust-center', 'hardware-services'
 ]);
 
 let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';

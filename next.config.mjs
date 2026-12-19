@@ -17,12 +17,16 @@ const nextConfig = {
         ],
       },
       {
-        // Sensitive lead APIs and admin routes are strictly dynamic
+        // Sensitive lead APIs and admin routes are strictly dynamic and non-indexable
         source: '/api/:path*',
         headers: [
           {
             key: 'Cache-Control',
             value: 'no-store, max-age=0, must-revalidate',
+          },
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
           },
         ],
       },
@@ -32,6 +36,10 @@ const nextConfig = {
           {
             key: 'Cache-Control',
             value: 'no-store, max-age=0, must-revalidate',
+          },
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
           },
         ],
       },

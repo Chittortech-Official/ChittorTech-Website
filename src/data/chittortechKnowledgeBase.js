@@ -117,6 +117,11 @@ export const CHITTORTECH_KNOWLEDGE_BASE = `
 14. SMART RETAIL & COMPUTER VISION
 - Smart carts, self-checkout, product detection, footfall heatmaps, smart mirrors (virtual try-on), automated billing.
 
+14.1. HARDWARE SERVICES & IT INFRASTRUCTURE (/hardware-services)
+- Note: All hardware services are enquiry-based and subject to project assessment, availability, and confirmation. Never invent fixed prices, OEM authorizations, distributor claims, stock guarantees, or completed hardware projects.
+- 11 Categories: Computer & IT Hardware, Server & Storage, Networking & IT Infrastructure, CCTV & Physical Security (lawful/authorized installation only), Biometric & Access Control, UPS & IT Power, AMC & Technical Support, Retail & Business POS Hardware, Smart Office & Classroom, Industrial IT & IoT Hardware, Enterprise Hardware Procurement & Deployment.
+- Inquiries: Direct visitors to https://chittortech.in/hardware-services or WhatsApp (+91 7597451057) for tailored quotations.
+
 15-18. LIFECYCLE, SCOPE, IP & PRIVACY
 - Lifecycle: Discovery -> SRS -> Architecture -> Agile Dev -> Testing -> Deployment -> Support.
 - Scope Policy: Approved SRS is baseline; post-freeze additions handled via formal Change Requests.

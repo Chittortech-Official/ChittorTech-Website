@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { HARDWARE_SERVICES } from "@/lib/servicesConfig";
 
 const NAV_ITEMS = {
   aiProducts: [
@@ -64,6 +65,20 @@ const NAV_ITEMS = {
 };
 
 const ANNOUNCEMENT_SLIDES = [
+  {
+    badge: "🖥️ Hardware & IT Infrastructure",
+    badgeColor: "#38bdf8",
+    badgeBorder: "rgba(56, 189, 248, 0.4)",
+    badgeBg: "rgba(56, 189, 248, 0.12)",
+    textPrefix: "Computers, Servers, Networking, CCTV, UPS & AMC —",
+    textHighlight: "Enquiry-based quotations tailored to your site.",
+    btnText: "🛠️ Explore Hardware",
+    btnLink: "/hardware-services",
+    isExternal: false,
+    btnGradient: "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
+    btnShadow: "0 0 16px rgba(2, 132, 199, 0.45)",
+    textColor: "#ffffff"
+  },
   {
     badge: "🏛️ Government & E-Governance",
     badgeColor: "#38bdf8",
@@ -1248,6 +1263,39 @@ export default function Header() {
                   </div>
                 </li>
 
+                <li>
+                  <button
+                    className={`ct-nav-btn ${activeDropdown === "hardware" ? "open" : ""}`}
+                    onClick={() => toggleDropdown("hardware")}
+                    onMouseEnter={() => setActiveDropdown("hardware")}
+                  >
+                    Hardware <i className="fa-solid fa-chevron-down ct-nav-chevron"></i>
+                  </button>
+                  <div
+                    className={`ct-drop ${activeDropdown === "hardware" ? "open" : ""}`}
+                    style={{ minWidth: "600px", maxHeight: "88vh", overflowY: "auto", left: "50%", transform: activeDropdown === "hardware" ? "translateX(-50%) translateY(0)" : "translateX(-50%) translateY(-6px)" }}
+                    onMouseLeave={() => setActiveDropdown(null)}
+                  >
+                    <div className="d-flex align-items-center justify-content-between px-2 pb-2 mb-2 border-bottom">
+                      <span className="fw-bold small text-dark">Hardware Services Portfolio</span>
+                      <Link href="/hardware-services" className="small fw-bold text-primary text-decoration-none" onClick={() => setActiveDropdown(null)}>
+                        View All Hardware Services →
+                      </Link>
+                    </div>
+                    <div className="ct-drop-grid" style={{ gridTemplateColumns: "1fr 1fr", gap: "4px" }}>
+                      {HARDWARE_SERVICES.map((item) => (
+                        <Link key={item.id} href={item.href} className="ct-drop-item" onClick={() => setActiveDropdown(null)}>
+                          <div className="ct-drop-icon"><i className={`fa-solid ${item.icon}`}></i></div>
+                          <div className="ct-drop-text">
+                            <span className="ct-drop-label">{item.shortName}</span>
+                            <span className="ct-drop-desc">{item.summary.slice(0, 42)}...</span>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </li>
+
                 <li><Link href="/case-studies" className="ct-nav-btn"><i className="fa-solid fa-trophy text-primary me-1" style={{ fontSize: "0.78rem" }}></i> Case Studies</Link></li>
                 <li><Link href="/government-egovernance-solutions" className="ct-nav-btn"><i className="fa-solid fa-landmark text-warning me-1" style={{ fontSize: "0.78rem" }}></i> Gov Affiliations</Link></li>
                 <li><Link href="/trust-center" className="ct-nav-btn"><i className="fa-solid fa-shield-halved text-success me-1" style={{ fontSize: "0.78rem" }}></i> Trust Center</Link></li>
@@ -1352,6 +1400,24 @@ export default function Header() {
             {NAV_ITEMS.services.map((item) => (
               <Link key={item.label} href={item.href} className="ct-mobile-sub-link">
                 {item.label}
+              </Link>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className={`ct-mobile-btn ${mobileExpanded === "hardware" ? "open" : ""}`}
+            onClick={() => setMobileExpanded(mobileExpanded === "hardware" ? null : "hardware")}
+          >
+            Hardware Services <i className="fa-solid fa-chevron-down ct-nav-chevron"></i>
+          </button>
+          <div className={`ct-mobile-sub ${mobileExpanded === "hardware" ? "open" : ""}`}>
+            <Link href="/hardware-services" className="ct-mobile-sub-link fw-bold">
+              All Hardware Services
+            </Link>
+            {HARDWARE_SERVICES.map((item) => (
+              <Link key={item.id} href={item.href} className="ct-mobile-sub-link">
+                {item.shortName}
               </Link>
             ))}
           </div>

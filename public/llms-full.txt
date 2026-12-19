@@ -98,6 +98,20 @@ Official Hub: https://chittortech.in/leadership
 Official Hub: https://chittortech.in/government-egovernance-solutions
 - **SP Chittorgarh Citizen Outreach & Safety Portal**: Real-time SP/ASP Jan Sunwai (जन सुनवाई) officer availability status, direct district police telephone directory, emergency helpline cards, and FIR guidance.
 - **Nagar Parishad 60-Ward Civic Grievance Redressal System**: Automated 2-step civic grievance filing with geotagged ward photo evidence, sanitary inspector assignment, ward heatmaps, and automated citizen WhatsApp alerts (65% faster complaint redressal).
+
+### Hardware Services & IT Infrastructure (https://chittortech.in/hardware-services)
+*Note: All hardware offerings are enquiry-based and subject to project assessment, availability, and confirmation.*
+- Computer & IT Hardware Solutions (`/hardware-services/computer-it-hardware`)
+- Server & Storage Solutions (`/hardware-services/server-storage-solutions`)
+- Networking & IT Infrastructure (`/hardware-services/networking-it-infrastructure`)
+- CCTV & Physical Security Solutions (`/hardware-services/cctv-physical-security` — lawful, authorized installation only)
+- Biometric & Access Control Solutions (`/hardware-services/biometric-access-control`)
+- UPS & IT Power Solutions (`/hardware-services/ups-power-solutions`)
+- AMC & Technical Support Services (`/hardware-services/amc-technical-support`)
+- Retail & Business Hardware Solutions (`/hardware-services/retail-business-hardware`)
+- Smart Office & Classroom Solutions (`/hardware-services/smart-office-classroom`)
+- Industrial IT & IoT Hardware (`/hardware-services/industrial-it-iot-hardware`)
+- Enterprise Hardware Procurement & Deployment (`/hardware-services/enterprise-procurement-deployment`)
 - **Panch Gaurav Digital Pride Platform**: Showcasing the 5 Pillars of Chittorgarh district pride (monuments, freedom struggle, agriculture, industrial pride, folk culture) with 10,000+ monthly visitors.
 - **Compliance & Infrastructure**: 100% compliant with General Financial Rules (GFR), GIGW 3.0 accessibility, WCAG 2.1 AA bilingual interfaces (Hindi & English), MeitY-empaneled Indian cloud hosting, 100% source code handover, and SLA-backed AMC maintenance.
 
@@ -208,7 +222,7 @@ Over 50+ apps have been published globally within 6 months with 100% first-attem
 
 ### What is the primary contact method for a project proposal?
 Prospective clients can reach out directly via:
-- Website: https://chittortech.in/contact
+- Website: https://chittortech.in/contact-us
 - Direct Phone/WhatsApp: +91-7597451057
 - Business Inquiries: business@chittortech.in
 - General & Support: contact@chittortech.in

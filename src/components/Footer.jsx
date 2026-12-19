@@ -528,6 +528,8 @@ export default function Footer() {
               <div>
                 <div className="ct-footer-col-head">IT & Growth</div>
                 {[
+                  { href: "/hardware-services", label: "Hardware Services" },
+                  { href: "/hardware-services/amc-technical-support", label: "AMC & Tech Support" },
                   { href: "/web-development-services", label: "Web Development" },
                   { href: "/cloud-hosting-deployment", label: "Cloud Hosting & DevOps" },
                   { href: "/dns-cloudflare-management", label: "DNS & Cloudflare" },

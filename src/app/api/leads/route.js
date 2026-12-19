@@ -2,9 +2,41 @@ import { NextResponse } from "next/server";
 import { adminDb, adminMessaging } from "@/lib/firebase-admin";
 import nodemailer from "nodemailer";
 
+// Lightweight in-memory IP rate limiter (F-07)
+const rateLimitMap = new Map();
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 8;
+
+function checkLeadRateLimit(ip) {
+  const now = Date.now();
+  const entry = rateLimitMap.get(ip) || { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+  if (now > entry.resetAt) {
+    entry.count = 0;
+    entry.resetAt = now + RATE_LIMIT_WINDOW_MS;
+  }
+  entry.count += 1;
+  rateLimitMap.set(ip, entry);
+  return entry.count <= RATE_LIMIT_MAX_REQUESTS;
+}
+
 export async function POST(req) {
   try {
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "unknown";
+    if (!checkLeadRateLimit(ip)) {
+      return NextResponse.json(
+        { success: false, error: "Too many enquiries submitted. Please wait a minute and try again." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
+    // Honeypot anti-spam check: silently accept bot submissions without storing
+    if (body && typeof body.website === "string" && body.website.trim().length > 0) {
+      return NextResponse.json({ success: true, id: null, message: "Lead processed." });
+    }
     const {
       name = "N/A",
       email = "N/A",
@@ -189,6 +221,25 @@ export async function POST(req) {
         subject: `🔥 New ChittorTech Web Lead: ${name} (${company !== "N/A" ? company : "Website Form"})`,
         html: htmlBody,
       });
+
+      // F-13: Non-blocking customer acknowledgement email
+      if (hasValidEmail) {
+        try {
+          await transporter.sendMail({
+            from: `"ChittorTech" <${smtpUser}>`,
+            to: email,
+            subject: "Thank you for contacting ChittorTech",
+            html: `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:560px;margin:20px auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;color:#1e293b;">
+              <h2 style="margin:0 0 12px;color:#1e1b4b;">Thank you, ${name}!</h2>
+              <p style="font-size:14px;line-height:1.6;">We have received your enquiry${service ? ` regarding <strong>${service}</strong>` : ""}. Our team will review your requirements and follow up shortly.</p>
+              <p style="font-size:13px;color:#64748b;margin-top:20px;">For urgent assistance, reach us on WhatsApp at <strong>+91 75974 51057</strong> or reply to <a href="mailto:business@chittortech.in">business@chittortech.in</a>.</p>
+              <p style="font-size:12px;color:#94a3b8;margin-top:16px;">ChittorTech · Chittorgarh, Rajasthan (312001)</p>
+            </div>`,
+          });
+        } catch (ackErr) {
+          console.warn("Customer acknowledgement email notice:", ackErr.message);
+        }
+      }
     } catch (mailErr) {
       console.warn("Direct SMTP lead dispatch notice:", mailErr.message);
       // Resilient Fallback: Dispatch via Google Apps Script Email Engine if SMTP has network friction
