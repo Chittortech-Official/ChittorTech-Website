@@ -127,14 +127,119 @@ export function normalizeVerificationId(raw = "") {
 
 /**
  * Convert a human-readable document reference number (e.g., "CT/ICC/2026/0001")
- * into a Firestore-safe document ID key ("CT_ICC_2026_0001").
+ * or unformatted reference ("CTICC20260001") into a Firestore-safe document ID key ("CT_ICC_2026_0001").
  */
 export function toSafeRefKey(docRefNumber = "") {
-  return String(docRefNumber)
-    .trim()
-    .toUpperCase()
+  const raw = String(docRefNumber).trim().toUpperCase();
+  if (!raw) return "";
+  if (!/[\/\-_\s]/.test(raw) && raw.startsWith("CT") && raw.length >= 9) {
+    return formatDocRefInput(raw).replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+  return raw
     .replace(/[^A-Z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
+}
+
+const KNOWN_3_LETTER_CODES = new Set([
+  "INT",
+  "ICC",
+  "EMP",
+  "CCC",
+  "EXP",
+  "LOR",
+  "APP",
+  "REL",
+  "APC",
+  "TRN",
+]);
+
+/**
+ * Automatically inserts forward slashes and uppercases Document Reference Numbers:
+ * CT -> CT/ -> CT/ICC/ -> CT/ICC/2026/ -> CT/ICC/2026/0005
+ * Supports 3-letter codes and 4-letter codes (CERT), pasting, backspace, and leading zeros.
+ */
+export function formatDocRefInput(raw = "", prev = "") {
+  const upper = String(raw || "").toUpperCase();
+  const prevUpper = String(prev || "").toUpperCase();
+  const isBackspaceOnSlash = prevUpper.endsWith("/") && upper.length === prevUpper.length - 1;
+
+  // Collapse duplicate slashes and keep only A-Z, 0-9, and /
+  const cleaned = upper.replace(/[-_\s]+/g, "/").replace(/[^A-Z0-9/]/g, "").replace(/\/+/g, "/");
+  if (!cleaned) return "";
+
+  const hadManualTrailingSlash = cleaned.endsWith("/") && !isBackspaceOnSlash;
+  const alnum = cleaned.replace(/\//g, "");
+  if (!alnum) return "";
+
+  // If the user hasn't typed "CT" yet or is editing prefix
+  if (alnum.length < 2) return alnum;
+  if (alnum.length === 2) {
+    return isBackspaceOnSlash ? alnum : `${alnum}/`;
+  }
+
+  const org = alnum.slice(0, 2);
+  const rest = alnum.slice(2);
+
+  // Determine code length (3 for standard codes, 4 for CERT or non-standard 4-letter codes)
+  let codeLen = 3;
+  if (rest.startsWith("CERT")) {
+    codeLen = 4;
+  } else if (/^[A-Z]{4}/.test(rest)) {
+    const first3 = rest.slice(0, 3);
+    codeLen = KNOWN_3_LETTER_CODES.has(first3) ? 3 : 4;
+  }
+
+  const code = rest.slice(0, codeLen);
+  const afterCode = rest.slice(codeLen);
+
+  if (afterCode.length === 0) {
+    const codeComplete =
+      (code.length === 3 && KNOWN_3_LETTER_CODES.has(code)) ||
+      code.length === 4 ||
+      hadManualTrailingSlash;
+    if (codeComplete && !isBackspaceOnSlash) {
+      return `${org}/${code}/`;
+    }
+    return `${org}/${code}`;
+  }
+
+  const year = afterCode.slice(0, 4);
+  const seq = afterCode.slice(4, 12);
+
+  if (seq.length === 0) {
+    if ((year.length === 4 || hadManualTrailingSlash) && !isBackspaceOnSlash) {
+      return `${org}/${code}/${year}/`;
+    }
+    return `${org}/${code}/${year}`;
+  }
+
+  return `${org}/${code}/${year}/${seq}`;
+}
+
+/**
+ * Automatically inserts forward slashes in DD/MM/YYYY issue dates:
+ * 25 -> 25/ -> 25/12/ -> 25/12/2026
+ */
+export function formatIssueDateInput(raw = "", prev = "") {
+  const str = String(raw || "");
+  const prevStr = String(prev || "");
+  const isBackspaceOnSlash = prevStr.endsWith("/") && str.length === prevStr.length - 1;
+  const digits = str.replace(/\D/g, "").slice(0, 8);
+  if (!digits) return "";
+
+  if (digits.length < 2) return digits;
+  if (digits.length === 2) {
+    return isBackspaceOnSlash ? digits : `${digits}/`;
+  }
+  const dd = digits.slice(0, 2);
+  const mm = digits.slice(2, 4);
+  const yyyy = digits.slice(4, 8);
+
+  if (digits.length === 3) return `${dd}/${mm}`;
+  if (digits.length === 4) {
+    return isBackspaceOnSlash ? `${dd}/${mm}` : `${dd}/${mm}/`;
+  }
+  return `${dd}/${mm}/${yyyy}`;
 }
 
 export function getDocumentTypeMeta(code) {

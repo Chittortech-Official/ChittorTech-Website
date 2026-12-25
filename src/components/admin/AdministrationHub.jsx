@@ -72,6 +72,8 @@ export default function AdministrationHub() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(null);
+  const [reinstateTarget, setReinstateTarget] = useState(null);
+  const [reinstateReason, setReinstateReason] = useState("");
 
   const [docForm, setDocForm] = useState({
     type: "ICC",
@@ -266,17 +268,45 @@ export default function AdministrationHub() {
     }
   };
 
-  const handleStatusChange = async (docId, status) => {
+  const handleStatusChange = async (docId, status, extra = {}) => {
     setBusy(true);
+    setNotice(null);
     try {
-      await fetch(`/api/admin/credentials/documents/${docId}`, {
+      const res = await fetch(`/api/admin/credentials/documents/${docId}`, {
         method: "PATCH",
         headers: getAdminHeaders(),
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, ...extra }),
       });
-      loadAll();
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setNotice({ type: "danger", msg: json?.error || "Status update failed." });
+        return false;
+      }
+      await loadAll();
+      return true;
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleConfirmReinstate = async (e) => {
+    e.preventDefault();
+    if (!reinstateTarget) return;
+    const reason = reinstateReason.trim();
+    if (!reason) {
+      setNotice({ type: "danger", msg: "Please enter a reinstatement reason." });
+      return;
+    }
+    const ok = await handleStatusChange(reinstateTarget.id || reinstateTarget.docId, "active", {
+      reinstatementReason: reason,
+    });
+    if (ok) {
+      setNotice({
+        type: "success",
+        msg: `Credential ${reinstateTarget.docRefNumber} has been reinstated to Valid.`,
+      });
+      setReinstateTarget(null);
+      setReinstateReason("");
     }
   };
 
@@ -570,6 +600,18 @@ export default function AdministrationHub() {
                     {d.status === "active" && (
                       <button type="button" onClick={() => handleStatusChange(d.id, "revoked")} style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #fecaca", background: "#fef2f2", color: "#991b1b", fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}>Revoke</button>
                     )}
+                    {d.status === "revoked" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReinstateTarget(d);
+                          setReinstateReason("");
+                        }}
+                        style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #bbf7d0", background: "#f0fdf4", color: "#166534", fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}
+                      >
+                        Reinstate
+                      </button>
+                    )}
                   </td>
                 </tr>
                 );
@@ -618,6 +660,76 @@ export default function AdministrationHub() {
           <p style={{ fontSize: "0.82rem", color: "#64748b", margin: 0 }}>
             Public credential lookups are logged server-side without exposing recipient personal information or verification tokens.
           </p>
+        </div>
+      )}
+
+      {reinstateTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reinstate-modal-title"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+          }}
+        >
+          <form
+            onSubmit={handleConfirmReinstate}
+            style={{
+              ...CARD_STYLE,
+              width: "100%",
+              maxWidth: "440px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px",
+            }}
+          >
+            <h3 id="reinstate-modal-title" style={{ fontSize: "1rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
+              Reinstate Revoked Credential
+            </h3>
+            <p style={{ fontSize: "0.82rem", color: "#475569", margin: 0, lineHeight: 1.5 }}>
+              Restore <strong>{reinstateTarget.docRefNumber}</strong> ({reinstateTarget.recipientFullName}) from{" "}
+              <strong>Revoked</strong> to <strong>Valid</strong>? Previous revocation history will be preserved.
+            </p>
+            <div>
+              <label htmlFor="reinstate-reason-input" style={LABEL_STYLE}>Reinstatement Reason *</label>
+              <textarea
+                id="reinstate-reason-input"
+                rows={3}
+                required
+                placeholder="Enter reason for reinstating this credential..."
+                style={INPUT_STYLE}
+                value={reinstateReason}
+                onChange={(e) => setReinstateReason(e.target.value)}
+              />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setReinstateTarget(null);
+                  setReinstateReason("");
+                }}
+                style={{ padding: "8px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#334155", fontSize: "0.8rem", fontWeight: 700, cursor: "pointer" }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                style={{ padding: "8px 16px", borderRadius: "8px", border: "none", background: "#15803d", color: "#ffffff", fontSize: "0.8rem", fontWeight: 700, cursor: "pointer" }}
+              >
+                {busy ? "Reinstating..." : "Confirm Reinstatement"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

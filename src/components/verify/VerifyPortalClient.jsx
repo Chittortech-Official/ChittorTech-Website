@@ -3,7 +3,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
-import { VERIFY_RESULT, formatDateIN, getDocumentTypeMeta } from "@/lib/credentialConfig";
+import {
+  VERIFY_RESULT,
+  formatDateIN,
+  getDocumentTypeMeta,
+  formatDocRefInput,
+  formatIssueDateInput,
+} from "@/lib/credentialConfig";
 import "./verify-portal.css";
 
 function buildResultRows(doc) {
@@ -576,9 +582,12 @@ export default function VerifyPortalClient({ initialToken = "" }) {
                     <input
                       id="vp-ref"
                       type="text"
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      spellCheck={false}
                       placeholder="e.g. CT/ICC/2026/0001"
                       value={docRefNumber}
-                      onChange={(e) => setDocRefNumber(e.target.value)}
+                      onChange={(e) => setDocRefNumber((prev) => formatDocRefInput(e.target.value, prev))}
                       required
                     />
                   </div>
@@ -605,7 +614,7 @@ export default function VerifyPortalClient({ initialToken = "" }) {
                     placeholder="DD/MM/YYYY"
                     maxLength={10}
                     value={issueDate}
-                    onChange={(e) => setIssueDate(e.target.value)}
+                    onChange={(e) => setIssueDate((prev) => formatIssueDateInput(e.target.value, prev))}
                     required
                   />
                 </div>
