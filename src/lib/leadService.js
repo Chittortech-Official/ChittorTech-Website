@@ -1,4 +1,5 @@
 import { db } from "./firebase";
+import { getCsrfHeaders } from "./adminClient";
 import {
   collection,
   addDoc,
@@ -718,7 +719,7 @@ export async function createClientAccount(clientData) {
   try {
     const res = await fetch("/api/admin/clients", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getCsrfHeaders(),
       body: JSON.stringify({
         action: clientData.isUpdate ? "update_client" : "create_client",
         ...clientData,
@@ -738,7 +739,7 @@ export async function resendClientWelcomeEmail(email) {
   try {
     const res = await fetch("/api/admin/clients", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getCsrfHeaders(),
       body: JSON.stringify({
         action: "resend_welcome_email",
         email,
@@ -758,7 +759,7 @@ export async function deleteClientAccount(email) {
   try {
     const res = await fetch("/api/admin/clients", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getCsrfHeaders(),
       body: JSON.stringify({
         action: "delete_client",
         email,

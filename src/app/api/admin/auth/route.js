@@ -1,6 +1,30 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import nodemailer from "nodemailer";
+import { checkPersistentRateLimit } from "@/lib/credentialService";
+import {
+  ADMIN_SESSION_COOKIE,
+  ADMIN_CSRF_COOKIE,
+  signAdminSession,
+  verifyAdminSessionCookie,
+  revokeAdminSession,
+  buildSessionCookieOptions,
+  buildCsrfCookieOptions,
+  timingSafeEqualStr,
+} from "@/lib/adminSession";
+
+export async function GET(req) {
+  const cookieVal = req.cookies?.get?.(ADMIN_SESSION_COOKIE)?.value || "";
+  const verified = await verifyAdminSessionCookie(cookieVal);
+  if (!verified.ok) {
+    return NextResponse.json({ authenticated: false }, { status: 401 });
+  }
+  return NextResponse.json({
+    authenticated: true,
+    csrfToken: verified.session.csrf,
+  });
+}
 
 function getTransporter() {
   const smtpHost = process.env.SMTP_HOST || "smtpout.secureserver.net";
@@ -32,11 +56,39 @@ let localOtpCache = {
 
 export async function POST(req) {
   try {
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "unknown";
+    const ipHash = crypto.createHash("sha256").update(ip).digest("hex").slice(0, 16);
+
     const body = await req.json();
     const { action } = body;
 
-    // ─── 1. REQUEST 2FA OTP FOR WEB ADMIN PORTAL ───
+    // ─── 1. VALIDATE ACCESS KEY & REQUEST 2FA OTP FOR WEB ADMIN PORTAL ───
     if (action === "admin_request_otp") {
+      const rate = await checkPersistentRateLimit(`auth_req_${ipHash}`, 5, 10 * 60 * 1000);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { status: "error", msg: "Too many OTP requests. Please wait 10 minutes and try again." },
+          { status: 429 }
+        );
+      }
+      const serverKey = process.env.ADMIN_ACCESS_KEY || "";
+      if (!serverKey) {
+        return NextResponse.json(
+          { status: "error", msg: "Server ADMIN_ACCESS_KEY is not configured." },
+          { status: 503 }
+        );
+      }
+      const providedKey = String(body.accessKey || "").trim();
+      if (!timingSafeEqualStr(providedKey, serverKey)) {
+        return NextResponse.json(
+          { status: "error", msg: "Incorrect access key." },
+          { status: 401 }
+        );
+      }
+
       const otp = String(Math.floor(100000 + Math.random() * 900000));
       const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
 
@@ -131,6 +183,13 @@ export async function POST(req) {
 
     // ─── 2. VERIFY 2FA OTP ───
     if (action === "admin_verify_otp") {
+      const rate = await checkPersistentRateLimit(`auth_otp_${ipHash}`, 5, 10 * 60 * 1000);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { status: "error", verified: false, msg: "Too many OTP verification attempts. Please wait 10 minutes." },
+          { status: 429 }
+        );
+      }
       const entered = String(body.enteredOtp || "").trim();
       let storedOtp = localOtpCache.otp;
       let expiresAt = localOtpCache.expiresAt;
@@ -162,12 +221,15 @@ export async function POST(req) {
           } catch (e) {}
         }
 
-        const sessionToken = "ct_auth_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 8);
-        return NextResponse.json({
+        const signed = signAdminSession();
+        const res = NextResponse.json({
           status: "success",
           verified: true,
-          token: sessionToken,
+          csrfToken: signed.csrfToken,
         });
+        res.cookies.set(ADMIN_SESSION_COOKIE, signed.cookieValue, buildSessionCookieOptions());
+        res.cookies.set(ADMIN_CSRF_COOKIE, signed.csrfToken, buildCsrfCookieOptions());
+        return res;
       } else {
         return NextResponse.json({
           status: "error",
@@ -177,8 +239,28 @@ export async function POST(req) {
       }
     }
 
-    // ─── 3. RECOVER MASTER ACCESS KEY ───
+    // ─── 3. LOGOUT & REVOKE SESSION ───
+    if (action === "admin_logout") {
+      const cookieVal = req.cookies?.get?.(ADMIN_SESSION_COOKIE)?.value || "";
+      const verified = await verifyAdminSessionCookie(cookieVal);
+      if (verified.ok) {
+        await revokeAdminSession(verified.session.sid);
+      }
+      const res = NextResponse.json({ status: "success" });
+      res.cookies.set(ADMIN_SESSION_COOKIE, "", buildSessionCookieOptions(0));
+      res.cookies.set(ADMIN_CSRF_COOKIE, "", buildCsrfCookieOptions(0));
+      return res;
+    }
+
+    // ─── 4. RECOVER MASTER ACCESS KEY ───
     if (action === "admin_recover_key") {
+      const rate = await checkPersistentRateLimit(`auth_rec_${ipHash}`, 3, 15 * 60 * 1000);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { status: "error", msg: "Too many key recovery attempts. Please wait 15 minutes." },
+          { status: 429 }
+        );
+      }
       const rawEmail = (body.email || "").trim().toLowerCase();
       const authorizedAdmins = ["kushsharma.cor@gmail.com", "lavsharma.cor@gmail.com", "business@chittortech.in"];
 
@@ -189,7 +271,13 @@ export async function POST(req) {
         });
       }
 
-      const masterKey = process.env.NEXT_PUBLIC_ADMIN_ACCESS_KEY || "255856";
+      const masterKey = process.env.ADMIN_ACCESS_KEY || "";
+      if (!masterKey) {
+        return NextResponse.json({
+          status: "error",
+          msg: "Server ADMIN_ACCESS_KEY is not configured.",
+        }, { status: 503 });
+      }
 
       try {
         const transporter = getTransporter();

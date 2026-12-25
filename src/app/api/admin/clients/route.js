@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
+import { verifyAdminRequest } from "@/lib/adminGuard";
 import nodemailer from "nodemailer";
 
 function getTransporter() {
@@ -287,7 +288,10 @@ function generateWelcomeEmailHtml({ name, email, password, companyName }) {
 }
 
 // ─── GET: Fetch all clients from Firestore ───
-export async function GET() {
+export async function GET(req) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.ok) return NextResponse.json({ status: "error", msg: auth.error }, { status: auth.status });
+
   try {
     if (!adminDb) {
       return NextResponse.json({ status: "error", msg: "Database connection not ready" }, { status: 503 });
@@ -332,6 +336,9 @@ export async function GET() {
 
 // ─── POST: Create, Update, Resend Welcome Email, or Delete Client ───
 export async function POST(req) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.ok) return NextResponse.json({ status: "error", msg: auth.error }, { status: auth.status });
+
   try {
     const body = await req.json();
     const { action } = body;

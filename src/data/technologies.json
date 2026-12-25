@@ -127,8 +127,7 @@
     "deliverables": "Strictly typed Next.js applications, automated type-generation scripts, and robust enterprise software.",
     "projects": [
       "Enterprise Dharamshala Management System",
-      "Multi-Store Retail POS Engine",
-      "ChittorTech Certificate Portal"
+      "Multi-Store Retail POS Engine"
     ],
     "executiveSummary": "Developed by Anders Hejlsberg at Microsoft, TypeScript is a typed superset of JavaScript that compiles down to clean, standards-compliant JavaScript. By introducing static typing, interfaces, generics, and strict compile-time verification, TypeScript eliminates the most common category of production errors before code ever leaves a developer's workstation. At ChittorTech, TypeScript is mandated across all enterprise ERPs, GST accounting engines, and multi-tenant SaaS platforms where decimal accuracy and data contract integrity are mission-critical.",
     "architectureDeepDive": {

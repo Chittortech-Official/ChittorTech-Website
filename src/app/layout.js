@@ -9,13 +9,7 @@ import "../../public/assets/css/chatbot.css";
 import "../../public/assets/css/design-system.css";
 
 import Script from "next/script";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import Chatbot from "@/components/Chatbot";
-import TrialModal from "@/components/TrialModal";
-import SliderInitializer from "@/components/SliderInitializer";
-import WhatsAppFloatingWidget from "@/components/WhatsAppFloatingWidget";
-import AnalyticsTracker from "@/components/AnalyticsTracker";
+import SiteChrome from "@/components/SiteChrome";
 
 export const metadata = {
   metadataBase: new URL("https://chittortech.in"),
@@ -410,14 +404,7 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body>
-        <AnalyticsTracker />
-        <SliderInitializer />
-        <Header />
-        <main>{children}</main>
-        <Footer />
-        <Chatbot />
-        <TrialModal />
-        <WhatsAppFloatingWidget />
+        <SiteChrome>{children}</SiteChrome>
 
         {/* ── Google Analytics GA4 ── */}
         <Script

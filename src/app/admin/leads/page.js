@@ -7,6 +7,8 @@ import AdminSessionsView from "@/components/admin/AdminSessionsView";
 import NotificationHub from "@/components/admin/NotificationHub";
 import ProjectInvoiceManager from "@/components/admin/ProjectInvoiceManager";
 import QuotaGateCard from "@/components/admin/QuotaGateCard";
+import AdministrationHub from "@/components/admin/AdministrationHub";
+import { getCsrfHeaders } from "@/lib/adminClient";
 import { AdminConfirmModal, AdminFloatingToast } from "@/components/admin/AdminConfirmModal";
 import {
   subscribeToLeads,
@@ -33,17 +35,17 @@ export default function AdminLeadsPage() {
   useEffect(() => {
     try {
       const savedTab = localStorage.getItem("ct_admin_pipeline_tab");
-      if (savedTab && ["b2b_outbound", "inbound", "notifications", "projects_invoices", "sessions"].includes(savedTab)) {
+      if (savedTab && ["b2b_outbound", "inbound", "notifications", "projects_invoices", "sessions", "administration"].includes(savedTab)) {
         setAdminPipelineTab(savedTab);
       }
-    } catch (e) {}
+    } catch (e) { }
   }, []);
 
   const changeAdminTab = (newTab) => {
     setAdminPipelineTab(newTab);
     try {
       localStorage.setItem("ct_admin_pipeline_tab", newTab);
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -224,30 +226,34 @@ export default function AdminLeadsPage() {
         const remainingMin = Math.ceil(remainingSec / 60);
         return `Security Lockout Active: Too many failed attempts. Please wait ${remainingMin} minute(s).`;
       }
-    } catch (e) {}
+    } catch (e) { }
     return "";
   };
 
-  // Check auth from session: tab close terminates sessionStorage, max 8-hour session lifetime
+  // Verify authoritative server-side HttpOnly session cookie on mount
   useEffect(() => {
-    try {
-      const token = sessionStorage.getItem("chittortech_admin_auth");
-      const authTime = sessionStorage.getItem("chittortech_admin_auth_time");
-      const maxAgeMs = 8 * 60 * 60 * 1000; // 8 hours session expiry
-
-      if (token && authTime && (Date.now() - Number(authTime) < maxAgeMs)) {
-        setIsAuthenticated(true);
-      } else if (token) {
-        // Expired or invalid session
-        sessionStorage.removeItem("chittortech_admin_auth");
-        sessionStorage.removeItem("chittortech_admin_auth_time");
-        setIsAuthenticated(false);
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(SCRIPT_URL, { method: "GET", cache: "no-store" });
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          setIsAuthenticated(Boolean(data?.authenticated));
+        } else {
+          sessionStorage.removeItem("chittortech_admin_auth");
+          sessionStorage.removeItem("chittortech_admin_auth_time");
+          setIsAuthenticated(false);
+        }
+      } catch {
+        if (active) setIsAuthenticated(false);
+      } finally {
+        if (active) setIsCheckingAuth(false);
       }
-    } catch (e) {
-      console.warn("Session check error:", e);
-    } finally {
-      setIsCheckingAuth(false);
-    }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Step 1: Validate Access Key & Captcha, with Brute-Force Lockout (5 failed attempts = 10m lock)
@@ -270,31 +276,27 @@ export default function AdminLeadsPage() {
       return;
     }
 
-    const correctKey = process.env.NEXT_PUBLIC_ADMIN_ACCESS_KEY || "255856";
-    if (passcode.trim() === correctKey) {
-      // Reset failed key attempts on success
-      try {
-        sessionStorage.removeItem("ct_key_failed_count");
-      } catch (e) {}
-
-      // Optimistic Instant UI Transition (< 50ms)
-      setStep("otp");
-      setResendCooldown(30);
-      setLoginLoading(false);
-      setTimeout(() => otpRefs.current[0]?.focus(), 100);
-
-      // Dispatch OTP email asynchronously in background
-      if (SCRIPT_URL) {
-        fetch(SCRIPT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "admin_request_otp",
-            authGate: "CT_ADMIN_GATEWAY_2026",
-          }),
-        }).catch((err) => console.warn("Background OTP dispatch notice:", err));
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "admin_request_otp",
+          accessKey: passcode.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.status === "success") {
+        try {
+          sessionStorage.removeItem("ct_key_failed_count");
+        } catch (e) { }
+        setStep("otp");
+        setResendCooldown(30);
+        setLoginLoading(false);
+        setTimeout(() => otpRefs.current[0]?.focus(), 100);
+        return;
       }
-    } else {
+
       // Brute-force rate limiting: 5 failed attempts locks for 10 minutes
       let count = 1;
       try {
@@ -307,10 +309,13 @@ export default function AdminLeadsPage() {
           setLoginLoading(false);
           return;
         }
-      } catch (e) {}
+      } catch (e) { }
 
-      setLoginError(`Incorrect access key. (${5 - count} attempt(s) remaining before security lockout).`);
+      setLoginError(data?.msg || `Incorrect access key. (${5 - count} attempt(s) remaining before security lockout).`);
       generateCaptcha();
+      setLoginLoading(false);
+    } catch {
+      setLoginError("Unable to reach authentication server. Please try again.");
       setLoginLoading(false);
     }
   };
@@ -411,7 +416,7 @@ export default function AdminLeadsPage() {
         try {
           sessionStorage.removeItem("ct_otp_failed_count");
           sessionStorage.removeItem("ct_sec_lockout_until");
-        } catch (e) {}
+        } catch (e) { }
         const freshSessId = "sess_ct_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 6);
         sessionStorage.setItem("ct_current_session_id", freshSessId);
         sessionStorage.setItem("chittortech_admin_auth", data.token || "ct_auth_" + Date.now());
@@ -434,7 +439,7 @@ export default function AdminLeadsPage() {
             setOtpLoading(false);
             return;
           }
-        } catch (e) {}
+        } catch (e) { }
 
         const serverMsg = data?.msg || `Incorrect verification code. (${3 - count} attempt(s) remaining before security lockout).`;
         setOtpError(serverMsg);
@@ -459,10 +464,10 @@ export default function AdminLeadsPage() {
       try {
         await fetch(SCRIPT_URL, {
           method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "admin_request_otp",
-            authGate: "CT_ADMIN_GATEWAY_2026",
+            accessKey: passcode.trim(),
           }),
         });
       } catch (err) {
@@ -472,10 +477,19 @@ export default function AdminLeadsPage() {
     otpRefs.current[0]?.focus();
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     const currentSessId = sessionStorage.getItem("ct_current_session_id");
     if (currentSessId) {
       terminateAdminSessionInFirestore(currentSessId, "closed_logout", "Closed (Explicit Logout)");
+    }
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: getCsrfHeaders(),
+        body: JSON.stringify({ action: "admin_logout" }),
+      });
+    } catch {
+      // Best-effort server revocation
     }
     try {
       sessionStorage.removeItem("chittortech_admin_auth");
@@ -557,7 +571,7 @@ export default function AdminLeadsPage() {
           sessionStorage.removeItem("chittortech_admin_auth");
           sessionStorage.removeItem("chittortech_admin_auth_time");
           sessionStorage.clear();
-        } catch (e) {}
+        } catch (e) { }
         setIsAuthenticated(false);
         setStep("login");
         setLoginError("Security Alert: Your active admin session was remotely terminated by an authorized administrator.");
@@ -694,11 +708,11 @@ export default function AdminLeadsPage() {
   const renderStatusBadge = (status) => {
     const s = status || "new";
     const styles = {
-      new:       { bg: "rgba(217,119,6,0.08)",   text: "#92400e", border: "rgba(217,119,6,0.22)",   label: "New Lead",      dot: "#d97706" },
-      contacted: { bg: "rgba(99,102,241,0.08)",  text: "#4338ca", border: "rgba(99,102,241,0.22)", label: "Contacted",     dot: "#6366f1" },
-      qualified: { bg: "rgba(147,51,234,0.08)",  text: "#7e22ce", border: "rgba(147,51,234,0.22)", label: "Qualified",     dot: "#9333ea" },
-      converted: { bg: "rgba(22,163,74,0.08)",   text: "#14532d", border: "rgba(22,163,74,0.22)",  label: "Converted",     dot: "#16a34a" },
-      lost:      { bg: "rgba(148,163,184,0.08)", text: "#475569", border: "rgba(148,163,184,0.22)",label: "Lost / Closed",  dot: "#94a3b8" },
+      new: { bg: "rgba(217,119,6,0.08)", text: "#92400e", border: "rgba(217,119,6,0.22)", label: "New Lead", dot: "#d97706" },
+      contacted: { bg: "rgba(99,102,241,0.08)", text: "#4338ca", border: "rgba(99,102,241,0.22)", label: "Contacted", dot: "#6366f1" },
+      qualified: { bg: "rgba(147,51,234,0.08)", text: "#7e22ce", border: "rgba(147,51,234,0.22)", label: "Qualified", dot: "#9333ea" },
+      converted: { bg: "rgba(22,163,74,0.08)", text: "#14532d", border: "rgba(22,163,74,0.22)", label: "Converted", dot: "#16a34a" },
+      lost: { bg: "rgba(148,163,184,0.08)", text: "#475569", border: "rgba(148,163,184,0.22)", label: "Lost / Closed", dot: "#94a3b8" },
     };
     const current = styles[s] || styles.new;
     return (
@@ -733,8 +747,8 @@ export default function AdminLeadsPage() {
 
   // ── B2B CRM Helpers & Realtime Stats ──
   const b2bStats = useMemo(() => ({
-    total:     b2bLeads.length,
-    noWeb:     b2bLeads.filter((l) => !l.website?.trim()).length,
+    total: b2bLeads.length,
+    noWeb: b2bLeads.filter((l) => !l.website?.trim()).length,
     contacted: b2bLeads.filter((l) => l.status === "contacted").length,
     converted: b2bLeads.filter((l) => l.status === "converted").length,
   }), [b2bLeads]);
@@ -994,7 +1008,7 @@ export default function AdminLeadsPage() {
                 IT Systems &amp; Client Inquiries Console.
               </h2>
               <p style={{ color: "#64748b", fontSize: "clamp(0.74rem, 0.85vw, 0.82rem)", lineHeight: "1.45", margin: 0 }}>
-                Unified internal gateway for managing enterprise software consultations, client inquiries, certificate issuance, and real-time cloud data telemetry.
+                Unified internal gateway for managing enterprise software consultations, client inquiries, and real-time cloud data telemetry.
               </p>
             </div>
 
@@ -1027,7 +1041,7 @@ export default function AdminLeadsPage() {
                 </div>
               </div>
 
-              {/* Card 2: Credential & Certificate Engine */}
+              {/* Card 2: Document & Admin Operations (Legacy Certificate Engine Decommissioned) */}
               <div
                 style={{
                   background: "#ffffff",
@@ -1040,17 +1054,17 @@ export default function AdminLeadsPage() {
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                  <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#1e293b" }}>Credential Engine</span>
+                  <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#1e293b" }}>Admin Operations</span>
                   <span style={{ width: "26px", height: "26px", borderRadius: "8px", background: "#ecfdf5", color: "#059669", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <i className="fas fa-award" style={{ fontSize: "11px" }}></i>
+                    <i className="fas fa-shield-halved" style={{ fontSize: "11px" }}></i>
                   </span>
                 </div>
                 <div style={{ fontSize: "0.68rem", color: "#64748b", lineHeight: "1.35", marginBottom: "6px" }}>
-                  Administrative management and issuance of official training certificates.
+                  Centralized operations workspace ready for future document management.
                 </div>
                 <div style={{ fontSize: "0.66rem", color: "#059669", fontWeight: 700, display: "flex", alignItems: "center", gap: "5px" }}>
                   <span style={{ width: "5px", height: "5px", borderRadius: "50%", background: "#10b981" }} />
-                  Engine Operational
+                  Ready for Deployment
                 </div>
               </div>
 
@@ -1277,8 +1291,8 @@ export default function AdminLeadsPage() {
                 {step === "otp"
                   ? "Enter the 6-digit cryptographic verification token dispatched to your device."
                   : step === "forgot"
-                  ? "Enter registered administrator email address to receive your master access key."
-                  : "Authenticate with your master access key to enter the internal management console."}
+                    ? "Enter registered administrator email address to receive your master access key."
+                    : "Authenticate with your master access key to enter the internal management console."}
               </p>
             </div>
 
@@ -1303,7 +1317,7 @@ export default function AdminLeadsPage() {
                   <i className="fas fa-shield-alt" style={{ color: "#16a34a", fontSize: "12px", flexShrink: 0 }}></i>
                   <span>End-to-End Encrypted • Dual 2FA Verification</span>
                 </div>
-                
+
                 {loginError && (
                   <div style={loginStyles.errorAlert}>
                     <i className="fas fa-exclamation-circle" style={{ flexShrink: 0, fontSize: "14px" }}></i>
@@ -1723,7 +1737,7 @@ export default function AdminLeadsPage() {
       }}
     >
       {/* Unified Sleek App Bar (60px Vercel/Linear Style) */}
-      
+
       <style>{`
         @media (max-width: 1480px) {
           .admin-header-clock {
@@ -1790,6 +1804,7 @@ export default function AdminLeadsPage() {
         >
           {[
             { id: "projects_invoices", label: "Clients & Projects", icon: "fa-users-gear" },
+            { id: "administration", label: "Administration", icon: "fa-award" },
             { id: "notifications", label: "Notification Hub", icon: "fa-bell" },
             { id: "sessions", label: "Sessions & Security", icon: "fa-shield-alt" },
             { id: "b2b_outbound", label: "Generate Leads", icon: "fa-satellite-dish" },
@@ -1911,29 +1926,6 @@ export default function AdminLeadsPage() {
                     Super Admin
                   </div>
                 </div>
-
-                <a
-                  href="https://chittor-tech-certificate-generator-eight.vercel.app/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    padding: "7px 10px",
-                    borderRadius: "7px",
-                    fontSize: "0.8rem",
-                    fontWeight: 600,
-                    color: "#334155",
-                    textDecoration: "none",
-                    transition: "background 0.15s ease",
-                  }}
-                  onMouseOver={(e) => (e.currentTarget.style.background = "#f8fafc")}
-                  onMouseOut={(e) => (e.currentTarget.style.background = "transparent")}
-                >
-                  <i className="fas fa-award" style={{ color: "#d97706", width: "16px" }}></i>
-                  <span>Generate Certificate ↗</span>
-                </a>
 
                 <Link
                   href="/"
@@ -2137,6 +2129,8 @@ export default function AdminLeadsPage() {
           )
         ) : (adminPipelineTab === "projects_invoices" || adminPipelineTab === "projects") ? (
           <ProjectInvoiceManager />
+        ) : adminPipelineTab === "administration" ? (
+          <AdministrationHub />
         ) : adminPipelineTab === "notifications" ? (
           <NotificationHub />
         ) : adminPipelineTab === "sessions" ? (
@@ -2223,671 +2217,671 @@ export default function AdminLeadsPage() {
             </div>
             {/* Title Bar & Stats */}
             <div style={{ marginBottom: "28px" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: "16px", marginBottom: "24px" }}>
-            <div>
-              <h1 style={{ fontSize: "1.75rem", fontWeight: 800, color: "#0f172a", margin: "0 0 4px 0", letterSpacing: "-0.5px" }}>
-                Client Inquiries &amp; Project Pipeline
-              </h1>
-              <p style={{ margin: 0, color: "#64748b", fontSize: "0.9rem" }}>
-                Central management of enterprise client leads, software consultations, and inbound service requests.
-              </p>
-            </div>
-            <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-              <button
-                onClick={handleExportCSV}
-                disabled={filteredLeads.length === 0}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "10px 18px",
-                  borderRadius: "10px",
-                  background: "#ffffff",
-                  border: "1.5px solid #e2e8f0",
-                  color: "#1e293b",
-                  fontWeight: 600,
-                  fontSize: "0.88rem",
-                  cursor: filteredLeads.length === 0 ? "not-allowed" : "pointer",
-                  boxShadow: "0 2px 4px rgba(0,0,0,0.02)",
-                }}
-              >
-                <i className="fas fa-file-excel" style={{ color: "#16a34a" }}></i>
-                Export to CSV
-              </button>
-            </div>
-          </div>
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: "16px", marginBottom: "24px" }}>
+                <div>
+                  <h1 style={{ fontSize: "1.75rem", fontWeight: 800, color: "#0f172a", margin: "0 0 4px 0", letterSpacing: "-0.5px" }}>
+                    Client Inquiries &amp; Project Pipeline
+                  </h1>
+                  <p style={{ margin: 0, color: "#64748b", fontSize: "0.9rem" }}>
+                    Central management of enterprise client leads, software consultations, and inbound service requests.
+                  </p>
+                </div>
+                <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                  <button
+                    onClick={handleExportCSV}
+                    disabled={filteredLeads.length === 0}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      padding: "10px 18px",
+                      borderRadius: "10px",
+                      background: "#ffffff",
+                      border: "1.5px solid #e2e8f0",
+                      color: "#1e293b",
+                      fontWeight: 600,
+                      fontSize: "0.88rem",
+                      cursor: filteredLeads.length === 0 ? "not-allowed" : "pointer",
+                      boxShadow: "0 2px 4px rgba(0,0,0,0.02)",
+                    }}
+                  >
+                    <i className="fas fa-file-excel" style={{ color: "#16a34a" }}></i>
+                    Export to CSV
+                  </button>
+                </div>
+              </div>
 
-          {/* KPI Cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "18px" }}>
-            {/* Total Leads */}
+              {/* KPI Cards */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "18px" }}>
+                {/* Total Leads */}
+                <div
+                  style={{
+                    background: "linear-gradient(145deg, #ffffff 0%, #f8fafc 100%)",
+                    padding: "22px 20px",
+                    borderRadius: "18px",
+                    border: "1px solid #e2e8f0",
+                    boxShadow: "0 4px 16px rgba(0,0,0,0.03)",
+                    position: "relative",
+                    overflow: "hidden",
+                    transition: "transform 0.2s ease, box-shadow 0.2s ease",
+                  }}
+                >
+                  <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "4px", background: "linear-gradient(90deg, #3b82f6, #6366f1)" }} />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ color: "#64748b", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px" }}>Total Inquiries</span>
+                    <span style={{ width: "40px", height: "40px", borderRadius: "12px", background: "linear-gradient(135deg, #eff6ff, #dbeafe)", color: "#2563eb", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(37,99,235,0.15)" }}>
+                      <i className="fas fa-inbox"></i>
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "2.1rem", fontWeight: 800, color: "#0f172a", marginTop: "10px", letterSpacing: "-0.5px" }}>
+                    {stats.total}
+                  </div>
+                  <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#2563eb", fontWeight: 600 }}>
+                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#2563eb" }}></span>
+                    Live Database Stream
+                  </div>
+                </div>
+
+                {/* New / Action Required */}
+                <div
+                  style={{
+                    background: "linear-gradient(145deg, #ffffff 0%, #fffbeb 100%)",
+                    padding: "22px 20px",
+                    borderRadius: "18px",
+                    border: "1px solid #fde68a",
+                    boxShadow: "0 4px 16px rgba(245,158,11,0.08)",
+                    position: "relative",
+                    overflow: "hidden",
+                    transition: "transform 0.2s ease, box-shadow 0.2s ease",
+                  }}
+                >
+                  <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "4px", background: "linear-gradient(90deg, #f59e0b, #ea580c)" }} />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ color: "#854d0e", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px" }}>New (Action Required)</span>
+                    <span style={{ width: "40px", height: "40px", borderRadius: "12px", background: "linear-gradient(135deg, #fef3c7, #fde68a)", color: "#d97706", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(217,119,6,0.18)" }}>
+                      <i className="fas fa-bell"></i>
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "2.1rem", fontWeight: 800, color: "#a16207", marginTop: "10px", letterSpacing: "-0.5px" }}>
+                    {stats.newCount}
+                  </div>
+                  <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#d97706", fontWeight: 600 }}>
+                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#f59e0b", animation: "pulse 1.5s infinite" }}></span>
+                    Pending Review
+                  </div>
+                </div>
+
+                {/* Contacted */}
+                <div
+                  style={{
+                    background: "linear-gradient(145deg, #ffffff 0%, #f5f3ff 100%)",
+                    padding: "22px 20px",
+                    borderRadius: "18px",
+                    border: "1px solid #e0e7ff",
+                    boxShadow: "0 4px 16px rgba(99,102,241,0.05)",
+                    position: "relative",
+                    overflow: "hidden",
+                    transition: "transform 0.2s ease, box-shadow 0.2s ease",
+                  }}
+                >
+                  <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "4px", background: "linear-gradient(90deg, #8b5cf6, #6366f1)" }} />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ color: "#4338ca", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px" }}>Contacted Pipeline</span>
+                    <span style={{ width: "40px", height: "40px", borderRadius: "12px", background: "linear-gradient(135deg, #ede9fe, #ddd6fe)", color: "#6d28d9", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(109,40,217,0.15)" }}>
+                      <i className="fas fa-phone-alt"></i>
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "2.1rem", fontWeight: 800, color: "#4338ca", marginTop: "10px", letterSpacing: "-0.5px" }}>
+                    {stats.contacted}
+                  </div>
+                  <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#6d28d9", fontWeight: 600 }}>
+                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#8b5cf6" }}></span>
+                    Discussions in Progress
+                  </div>
+                </div>
+
+                {/* Converted */}
+                <div
+                  style={{
+                    background: "linear-gradient(145deg, #ffffff 0%, #f0fdf4 100%)",
+                    padding: "22px 20px",
+                    borderRadius: "18px",
+                    border: "1px solid #bbf7d0",
+                    boxShadow: "0 4px 16px rgba(34,197,94,0.06)",
+                    position: "relative",
+                    overflow: "hidden",
+                    transition: "transform 0.2s ease, box-shadow 0.2s ease",
+                  }}
+                >
+                  <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "4px", background: "linear-gradient(90deg, #10b981, #059669)" }} />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ color: "#166534", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px" }}>Converted Deals</span>
+                    <span style={{ width: "40px", height: "40px", borderRadius: "12px", background: "linear-gradient(135deg, #dcfce7, #bbf7d0)", color: "#15803d", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(22,101,52,0.15)" }}>
+                      <i className="fas fa-check-double"></i>
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "2.1rem", fontWeight: 800, color: "#15803d", marginTop: "10px", letterSpacing: "-0.5px" }}>
+                    {stats.converted}
+                  </div>
+                  <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#16a34a", fontWeight: 600 }}>
+                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#22c55e" }}></span>
+                    Closed Revenue Deals
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter Bar */}
             <div
               style={{
-                background: "linear-gradient(145deg, #ffffff 0%, #f8fafc 100%)",
-                padding: "22px 20px",
-                borderRadius: "18px",
+                background: "#ffffff",
+                padding: "16px 20px",
+                borderRadius: "16px",
                 border: "1px solid #e2e8f0",
-                boxShadow: "0 4px 16px rgba(0,0,0,0.03)",
-                position: "relative",
-                overflow: "hidden",
-                transition: "transform 0.2s ease, box-shadow 0.2s ease",
+                marginBottom: "20px",
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "16px",
+                justifyContent: "space-between",
+                alignItems: "center",
               }}
             >
-              <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "4px", background: "linear-gradient(90deg, #3b82f6, #6366f1)" }} />
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ color: "#64748b", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px" }}>Total Inquiries</span>
-                <span style={{ width: "40px", height: "40px", borderRadius: "12px", background: "linear-gradient(135deg, #eff6ff, #dbeafe)", color: "#2563eb", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(37,99,235,0.15)" }}>
-                  <i className="fas fa-inbox"></i>
-                </span>
+              {/* Status Tabs */}
+              <div style={{ display: "flex", gap: "6px", overflowX: "auto" }}>
+                {[
+                  { key: "all", label: "All Leads" },
+                  { key: "new", label: `New (${stats.newCount})` },
+                  { key: "contacted", label: "Contacted" },
+                  { key: "qualified", label: "Qualified" },
+                  { key: "converted", label: "Converted" },
+                  { key: "lost", label: "Closed / Lost" },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setStatusFilter(tab.key)}
+                    style={{
+                      padding: "8px 14px",
+                      borderRadius: "8px",
+                      border: "none",
+                      fontSize: "0.84rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      background: statusFilter === tab.key ? "#2563eb" : "#f1f5f9",
+                      color: statusFilter === tab.key ? "#ffffff" : "#475569",
+                      transition: "all 0.2s ease",
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-              <div style={{ fontSize: "2.1rem", fontWeight: 800, color: "#0f172a", marginTop: "10px", letterSpacing: "-0.5px" }}>
-                {stats.total}
-              </div>
-              <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#2563eb", fontWeight: 600 }}>
-                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#2563eb" }}></span>
-                Live Database Stream
+
+              {/* Search Box */}
+              <div style={{ position: "relative", minWidth: "280px", flex: "1", maxWidth: "420px" }}>
+                <i
+                  className="fas fa-search"
+                  style={{
+                    position: "absolute",
+                    left: "14px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "#94a3b8",
+                    fontSize: "0.85rem",
+                  }}
+                ></i>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search name, phone, company, message..."
+                  style={{
+                    width: "100%",
+                    padding: "10px 14px 10px 36px",
+                    borderRadius: "10px",
+                    border: "1.5px solid #cbd5e1",
+                    fontSize: "0.86rem",
+                    outline: "none",
+                  }}
+                />
               </div>
             </div>
 
-            {/* New / Action Required */}
-            <div
-              style={{
-                background: "linear-gradient(145deg, #ffffff 0%, #fffbeb 100%)",
-                padding: "22px 20px",
-                borderRadius: "18px",
-                border: "1px solid #fde68a",
-                boxShadow: "0 4px 16px rgba(245,158,11,0.08)",
-                position: "relative",
-                overflow: "hidden",
-                transition: "transform 0.2s ease, box-shadow 0.2s ease",
-              }}
-            >
-              <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "4px", background: "linear-gradient(90deg, #f59e0b, #ea580c)" }} />
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ color: "#854d0e", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px" }}>New (Action Required)</span>
-                <span style={{ width: "40px", height: "40px", borderRadius: "12px", background: "linear-gradient(135deg, #fef3c7, #fde68a)", color: "#d97706", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(217,119,6,0.18)" }}>
-                  <i className="fas fa-bell"></i>
-                </span>
-              </div>
-              <div style={{ fontSize: "2.1rem", fontWeight: 800, color: "#a16207", marginTop: "10px", letterSpacing: "-0.5px" }}>
-                {stats.newCount}
-              </div>
-              <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#d97706", fontWeight: 600 }}>
-                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#f59e0b", animation: "pulse 1.5s infinite" }}></span>
-                Pending Review
-              </div>
-            </div>
-
-            {/* Contacted */}
-            <div
-              style={{
-                background: "linear-gradient(145deg, #ffffff 0%, #f5f3ff 100%)",
-                padding: "22px 20px",
-                borderRadius: "18px",
-                border: "1px solid #e0e7ff",
-                boxShadow: "0 4px 16px rgba(99,102,241,0.05)",
-                position: "relative",
-                overflow: "hidden",
-                transition: "transform 0.2s ease, box-shadow 0.2s ease",
-              }}
-            >
-              <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "4px", background: "linear-gradient(90deg, #8b5cf6, #6366f1)" }} />
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ color: "#4338ca", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px" }}>Contacted Pipeline</span>
-                <span style={{ width: "40px", height: "40px", borderRadius: "12px", background: "linear-gradient(135deg, #ede9fe, #ddd6fe)", color: "#6d28d9", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(109,40,217,0.15)" }}>
-                  <i className="fas fa-phone-alt"></i>
-                </span>
-              </div>
-              <div style={{ fontSize: "2.1rem", fontWeight: 800, color: "#4338ca", marginTop: "10px", letterSpacing: "-0.5px" }}>
-                {stats.contacted}
-              </div>
-              <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#6d28d9", fontWeight: 600 }}>
-                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#8b5cf6" }}></span>
-                Discussions in Progress
-              </div>
-            </div>
-
-            {/* Converted */}
-            <div
-              style={{
-                background: "linear-gradient(145deg, #ffffff 0%, #f0fdf4 100%)",
-                padding: "22px 20px",
-                borderRadius: "18px",
-                border: "1px solid #bbf7d0",
-                boxShadow: "0 4px 16px rgba(34,197,94,0.06)",
-                position: "relative",
-                overflow: "hidden",
-                transition: "transform 0.2s ease, box-shadow 0.2s ease",
-              }}
-            >
-              <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "4px", background: "linear-gradient(90deg, #10b981, #059669)" }} />
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ color: "#166534", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px" }}>Converted Deals</span>
-                <span style={{ width: "40px", height: "40px", borderRadius: "12px", background: "linear-gradient(135deg, #dcfce7, #bbf7d0)", color: "#15803d", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(22,101,52,0.15)" }}>
-                  <i className="fas fa-check-double"></i>
-                </span>
-              </div>
-              <div style={{ fontSize: "2.1rem", fontWeight: 800, color: "#15803d", marginTop: "10px", letterSpacing: "-0.5px" }}>
-                {stats.converted}
-              </div>
-              <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#16a34a", fontWeight: 600 }}>
-                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#22c55e" }}></span>
-                Closed Revenue Deals
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Filter Bar */}
-        <div
-          style={{
-            background: "#ffffff",
-            padding: "16px 20px",
-            borderRadius: "16px",
-            border: "1px solid #e2e8f0",
-            marginBottom: "20px",
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "16px",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          {/* Status Tabs */}
-          <div style={{ display: "flex", gap: "6px", overflowX: "auto" }}>
-            {[
-              { key: "all", label: "All Leads" },
-              { key: "new", label: `New (${stats.newCount})` },
-              { key: "contacted", label: "Contacted" },
-              { key: "qualified", label: "Qualified" },
-              { key: "converted", label: "Converted" },
-              { key: "lost", label: "Closed / Lost" },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setStatusFilter(tab.key)}
-                style={{
-                  padding: "8px 14px",
-                  borderRadius: "8px",
-                  border: "none",
-                  fontSize: "0.84rem",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  background: statusFilter === tab.key ? "#2563eb" : "#f1f5f9",
-                  color: statusFilter === tab.key ? "#ffffff" : "#475569",
-                  transition: "all 0.2s ease",
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Search Box */}
-          <div style={{ position: "relative", minWidth: "280px", flex: "1", maxWidth: "420px" }}>
-            <i
-              className="fas fa-search"
-              style={{
-                position: "absolute",
-                left: "14px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "#94a3b8",
-                fontSize: "0.85rem",
-              }}
-            ></i>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search name, phone, company, message..."
-              style={{
-                width: "100%",
-                padding: "10px 14px 10px 36px",
-                borderRadius: "10px",
-                border: "1.5px solid #cbd5e1",
-                fontSize: "0.86rem",
-                outline: "none",
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Content Area: Table + Details Drawer */}
-        {error && (
-          <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", padding: "16px", borderRadius: "12px", marginBottom: "20px" }}>
-            <i className="fas fa-exclamation-triangle" style={{ marginRight: "8px" }}></i>
-            {error}
-          </div>
-        )}
-
-        <div style={{ display: "flex", gap: "20px", alignItems: "flex-start" }}>
-          {/* Main Table */}
-          <div
-            style={{
-              flex: 1,
-              background: "#ffffff",
-              borderRadius: "16px",
-              border: "1px solid #e2e8f0",
-              overflow: "hidden",
-              boxShadow: "0 4px 6px -1px rgba(0,0,0,0.02)",
-            }}
-          >
-            {loading ? (
-              <div style={{ padding: "60px 20px", textAlign: "center", color: "#64748b" }}>
-                <i className="fas fa-spinner fa-spin" style={{ fontSize: "1.8rem", color: "#2563eb", marginBottom: "12px" }}></i>
-                <div>Loading real-time leads from Database...</div>
-              </div>
-            ) : filteredLeads.length === 0 ? (
-              <div style={{ padding: "60px 20px", textAlign: "center", color: "#64748b" }}>
-                <i className="fas fa-folder-open" style={{ fontSize: "2.4rem", color: "#cbd5e1", marginBottom: "14px" }}></i>
-                <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#1e293b", marginBottom: "6px" }}>No Leads Found</h3>
-                <p style={{ fontSize: "0.85rem", color: "#94a3b8", maxWidth: "340px", margin: "0 auto" }}>
-                  {searchQuery || statusFilter !== "all"
-                    ? "Try adjusting your search query or status filter."
-                    : "New leads submitted via any form on your site will automatically show up here in real time."}
-                </p>
-              </div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "0.86rem" }}>
-                  <thead>
-                    <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", color: "#475569", fontWeight: 700, fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                      <th style={{ padding: "14px 18px" }}>Customer / Contact</th>
-                      <th style={{ padding: "14px 18px" }}>Business / Industry</th>
-                      <th style={{ padding: "14px 18px" }}>Location</th>
-                      <th style={{ padding: "14px 18px" }}>Date &amp; Source</th>
-                      <th style={{ padding: "14px 18px" }}>Status</th>
-                      <th style={{ padding: "14px 18px", textAlign: "right" }}>Quick Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredLeads.map((lead) => {
-                      const waPhone = cleanPhoneForWhatsApp(lead.contact);
-                      const isSelected = selectedLead?.id === lead.id;
-                      const dateDisplay = lead.createdDate
-                        ? new Date(lead.createdDate).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "Just now";
-
-                      return (
-                        <tr
-                          key={lead.id}
-                          onClick={() => setSelectedLead(lead)}
-                          style={{
-                            borderBottom: "1px solid #f1f5f9",
-                            cursor: "pointer",
-                            background: isSelected ? "#eff6ff" : "transparent",
-                            transition: "background 0.15s ease",
-                          }}
-                        >
-                          {/* Name & Contact */}
-                          <td style={{ padding: "14px 18px" }}>
-                            <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.92rem", marginBottom: "2px" }}>
-                              {lead.name || "Anonymous Lead"}
-                            </div>
-                            <div style={{ color: "#2563eb", fontWeight: 600, fontSize: "0.82rem" }}>
-                              {lead.contact || "No phone"}
-                            </div>
-                            {lead.email && (
-                              <div style={{ color: "#64748b", fontSize: "0.78rem" }}>{lead.email}</div>
-                            )}
-                          </td>
-
-                          {/* Business */}
-                          <td style={{ padding: "14px 18px" }}>
-                            <div style={{ fontWeight: 600, color: "#1e293b" }}>{lead.company || lead.firm || "Individual"}</div>
-                            <div style={{ color: "#64748b", fontSize: "0.78rem" }}>{lead.industry || lead.service || "General Inquiry"}</div>
-                          </td>
-
-                          {/* Location */}
-                          <td style={{ padding: "14px 18px", color: "#475569" }}>
-                            {lead.location || "Not specified"}
-                          </td>
-
-                          {/* Date & Source */}
-                          <td style={{ padding: "14px 18px" }}>
-                            <div style={{ color: "#0f172a", fontWeight: 500 }}>{dateDisplay}</div>
-                            <div style={{ color: "#94a3b8", fontSize: "0.75rem", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {lead.source || "Website"}
-                            </div>
-                          </td>
-
-                          {/* Status Dropdown */}
-                          <td style={{ padding: "14px 18px" }} onClick={(e) => e.stopPropagation()}>
-                            <select
-                              value={lead.status || "new"}
-                              onChange={(e) => handleStatusChange(lead.id, e.target.value)}
-                              style={{
-                                padding: "6px 10px",
-                                borderRadius: "8px",
-                                border: "1.5px solid #cbd5e1",
-                                fontSize: "0.78rem",
-                                fontWeight: 600,
-                                background: "#ffffff",
-                                cursor: "pointer",
-                                outline: "none",
-                              }}
-                            >
-                              <option value="new">🟡 New</option>
-                              <option value="contacted">🔵 Contacted</option>
-                              <option value="qualified">🟣 Qualified</option>
-                              <option value="converted">🟢 Converted</option>
-                              <option value="lost">⚪ Lost</option>
-                            </select>
-                          </td>
-
-                          {/* Quick Action Buttons */}
-                          <td style={{ padding: "14px 18px", textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
-                            <div style={{ display: "flex", gap: "6px", justifyContent: "flex-end" }}>
-                              {waPhone && (
-                                <a
-                                  href={`https://wa.me/${waPhone}?text=${encodeURIComponent(`Hello ${lead.name || ""}, thank you for contacting ChittorTech! How can we assist you with your project?`)}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title="Chat on WhatsApp"
-                                  style={{
-                                    width: "32px",
-                                    height: "32px",
-                                    borderRadius: "8px",
-                                    background: "#22c55e",
-                                    color: "#ffffff",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    textDecoration: "none",
-                                    fontSize: "0.85rem",
-                                  }}
-                                >
-                                  <i className="fab fa-whatsapp"></i>
-                                </a>
-                              )}
-                              {lead.contact && (
-                                <a
-                                  href={`tel:${lead.contact.replace(/\s+/g, "")}`}
-                                  title="Call Phone"
-                                  style={{
-                                    width: "32px",
-                                    height: "32px",
-                                    borderRadius: "8px",
-                                    background: "#2563eb",
-                                    color: "#ffffff",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    textDecoration: "none",
-                                    fontSize: "0.82rem",
-                                  }}
-                                >
-                                  <i className="fas fa-phone"></i>
-                                </a>
-                              )}
-                              {lead.email && (
-                                <a
-                                  href={`mailto:${lead.email}?subject=ChittorTech Consultation`}
-                                  title="Send Email"
-                                  style={{
-                                    width: "32px",
-                                    height: "32px",
-                                    borderRadius: "8px",
-                                    background: "#64748b",
-                                    color: "#ffffff",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    textDecoration: "none",
-                                    fontSize: "0.82rem",
-                                  }}
-                                >
-                                  <i className="fas fa-envelope"></i>
-                                </a>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+            {/* Content Area: Table + Details Drawer */}
+            {error && (
+              <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", padding: "16px", borderRadius: "12px", marginBottom: "20px" }}>
+                <i className="fas fa-exclamation-triangle" style={{ marginRight: "8px" }}></i>
+                {error}
               </div>
             )}
 
-            {/* Pagination & Load More Leads Bar */}
-            {!loading && filteredLeads.length > 0 && (
+            <div style={{ display: "flex", gap: "20px", alignItems: "flex-start" }}>
+              {/* Main Table */}
               <div
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "14px 20px",
-                  background: "#f8fafc",
-                  borderTop: "1px solid #e2e8f0",
-                  flexWrap: "wrap",
-                  gap: "12px",
+                  flex: 1,
+                  background: "#ffffff",
+                  borderRadius: "16px",
+                  border: "1px solid #e2e8f0",
+                  overflow: "hidden",
+                  boxShadow: "0 4px 6px -1px rgba(0,0,0,0.02)",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.82rem", color: "#64748b" }}>
-                  <span
-                    style={{
-                      display: "inline-block",
-                      width: "8px",
-                      height: "8px",
-                      borderRadius: "50%",
-                      background: "#22c55e",
-                    }}
-                  />
-                  <span>
-                    Showing <strong>{filteredLeads.length}</strong> of <strong>{leads.length}</strong> loaded leads (Batch size: {leadsLimit})
-                  </span>
-                </div>
+                {loading ? (
+                  <div style={{ padding: "60px 20px", textAlign: "center", color: "#64748b" }}>
+                    <i className="fas fa-spinner fa-spin" style={{ fontSize: "1.8rem", color: "#2563eb", marginBottom: "12px" }}></i>
+                    <div>Loading real-time leads from Database...</div>
+                  </div>
+                ) : filteredLeads.length === 0 ? (
+                  <div style={{ padding: "60px 20px", textAlign: "center", color: "#64748b" }}>
+                    <i className="fas fa-folder-open" style={{ fontSize: "2.4rem", color: "#cbd5e1", marginBottom: "14px" }}></i>
+                    <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#1e293b", marginBottom: "6px" }}>No Leads Found</h3>
+                    <p style={{ fontSize: "0.85rem", color: "#94a3b8", maxWidth: "340px", margin: "0 auto" }}>
+                      {searchQuery || statusFilter !== "all"
+                        ? "Try adjusting your search query or status filter."
+                        : "New leads submitted via any form on your site will automatically show up here in real time."}
+                    </p>
+                  </div>
+                ) : (
+                  <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "0.86rem" }}>
+                      <thead>
+                        <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", color: "#475569", fontWeight: 700, fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                          <th style={{ padding: "14px 18px" }}>Customer / Contact</th>
+                          <th style={{ padding: "14px 18px" }}>Business / Industry</th>
+                          <th style={{ padding: "14px 18px" }}>Location</th>
+                          <th style={{ padding: "14px 18px" }}>Date &amp; Source</th>
+                          <th style={{ padding: "14px 18px" }}>Status</th>
+                          <th style={{ padding: "14px 18px", textAlign: "right" }}>Quick Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredLeads.map((lead) => {
+                          const waPhone = cleanPhoneForWhatsApp(lead.contact);
+                          const isSelected = selectedLead?.id === lead.id;
+                          const dateDisplay = lead.createdDate
+                            ? new Date(lead.createdDate).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                            : "Just now";
 
-                {leads.length >= leadsLimit ? (
-                  <button
-                    onClick={handleLoadMoreLeads}
-                    disabled={loadingMoreLeads}
+                          return (
+                            <tr
+                              key={lead.id}
+                              onClick={() => setSelectedLead(lead)}
+                              style={{
+                                borderBottom: "1px solid #f1f5f9",
+                                cursor: "pointer",
+                                background: isSelected ? "#eff6ff" : "transparent",
+                                transition: "background 0.15s ease",
+                              }}
+                            >
+                              {/* Name & Contact */}
+                              <td style={{ padding: "14px 18px" }}>
+                                <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.92rem", marginBottom: "2px" }}>
+                                  {lead.name || "Anonymous Lead"}
+                                </div>
+                                <div style={{ color: "#2563eb", fontWeight: 600, fontSize: "0.82rem" }}>
+                                  {lead.contact || "No phone"}
+                                </div>
+                                {lead.email && (
+                                  <div style={{ color: "#64748b", fontSize: "0.78rem" }}>{lead.email}</div>
+                                )}
+                              </td>
+
+                              {/* Business */}
+                              <td style={{ padding: "14px 18px" }}>
+                                <div style={{ fontWeight: 600, color: "#1e293b" }}>{lead.company || lead.firm || "Individual"}</div>
+                                <div style={{ color: "#64748b", fontSize: "0.78rem" }}>{lead.industry || lead.service || "General Inquiry"}</div>
+                              </td>
+
+                              {/* Location */}
+                              <td style={{ padding: "14px 18px", color: "#475569" }}>
+                                {lead.location || "Not specified"}
+                              </td>
+
+                              {/* Date & Source */}
+                              <td style={{ padding: "14px 18px" }}>
+                                <div style={{ color: "#0f172a", fontWeight: 500 }}>{dateDisplay}</div>
+                                <div style={{ color: "#94a3b8", fontSize: "0.75rem", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {lead.source || "Website"}
+                                </div>
+                              </td>
+
+                              {/* Status Dropdown */}
+                              <td style={{ padding: "14px 18px" }} onClick={(e) => e.stopPropagation()}>
+                                <select
+                                  value={lead.status || "new"}
+                                  onChange={(e) => handleStatusChange(lead.id, e.target.value)}
+                                  style={{
+                                    padding: "6px 10px",
+                                    borderRadius: "8px",
+                                    border: "1.5px solid #cbd5e1",
+                                    fontSize: "0.78rem",
+                                    fontWeight: 600,
+                                    background: "#ffffff",
+                                    cursor: "pointer",
+                                    outline: "none",
+                                  }}
+                                >
+                                  <option value="new">🟡 New</option>
+                                  <option value="contacted">🔵 Contacted</option>
+                                  <option value="qualified">🟣 Qualified</option>
+                                  <option value="converted">🟢 Converted</option>
+                                  <option value="lost">⚪ Lost</option>
+                                </select>
+                              </td>
+
+                              {/* Quick Action Buttons */}
+                              <td style={{ padding: "14px 18px", textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+                                <div style={{ display: "flex", gap: "6px", justifyContent: "flex-end" }}>
+                                  {waPhone && (
+                                    <a
+                                      href={`https://wa.me/${waPhone}?text=${encodeURIComponent(`Hello ${lead.name || ""}, thank you for contacting ChittorTech! How can we assist you with your project?`)}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="Chat on WhatsApp"
+                                      style={{
+                                        width: "32px",
+                                        height: "32px",
+                                        borderRadius: "8px",
+                                        background: "#22c55e",
+                                        color: "#ffffff",
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        textDecoration: "none",
+                                        fontSize: "0.85rem",
+                                      }}
+                                    >
+                                      <i className="fab fa-whatsapp"></i>
+                                    </a>
+                                  )}
+                                  {lead.contact && (
+                                    <a
+                                      href={`tel:${lead.contact.replace(/\s+/g, "")}`}
+                                      title="Call Phone"
+                                      style={{
+                                        width: "32px",
+                                        height: "32px",
+                                        borderRadius: "8px",
+                                        background: "#2563eb",
+                                        color: "#ffffff",
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        textDecoration: "none",
+                                        fontSize: "0.82rem",
+                                      }}
+                                    >
+                                      <i className="fas fa-phone"></i>
+                                    </a>
+                                  )}
+                                  {lead.email && (
+                                    <a
+                                      href={`mailto:${lead.email}?subject=ChittorTech Consultation`}
+                                      title="Send Email"
+                                      style={{
+                                        width: "32px",
+                                        height: "32px",
+                                        borderRadius: "8px",
+                                        background: "#64748b",
+                                        color: "#ffffff",
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        textDecoration: "none",
+                                        fontSize: "0.82rem",
+                                      }}
+                                    >
+                                      <i className="fas fa-envelope"></i>
+                                    </a>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Pagination & Load More Leads Bar */}
+                {!loading && filteredLeads.length > 0 && (
+                  <div
                     style={{
-                      padding: "7px 16px",
-                      borderRadius: "8px",
-                      background: "#2563eb",
-                      color: "#ffffff",
-                      border: "none",
-                      fontSize: "0.82rem",
-                      fontWeight: 600,
-                      cursor: loadingMoreLeads ? "not-allowed" : "pointer",
-                      display: "inline-flex",
+                      display: "flex",
                       alignItems: "center",
-                      gap: "7px",
-                      boxShadow: "0 2px 6px rgba(37,99,235,0.2)",
-                      transition: "all 0.15s ease",
-                      opacity: loadingMoreLeads ? 0.7 : 1,
+                      justifyContent: "space-between",
+                      padding: "14px 20px",
+                      background: "#f8fafc",
+                      borderTop: "1px solid #e2e8f0",
+                      flexWrap: "wrap",
+                      gap: "12px",
                     }}
                   >
-                    {loadingMoreLeads ? (
-                      <>
-                        <i className="fas fa-spinner fa-spin"></i>
-                        <span>Loading...</span>
-                      </>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.82rem", color: "#64748b" }}>
+                      <span
+                        style={{
+                          display: "inline-block",
+                          width: "8px",
+                          height: "8px",
+                          borderRadius: "50%",
+                          background: "#22c55e",
+                        }}
+                      />
+                      <span>
+                        Showing <strong>{filteredLeads.length}</strong> of <strong>{leads.length}</strong> loaded leads (Batch size: {leadsLimit})
+                      </span>
+                    </div>
+
+                    {leads.length >= leadsLimit ? (
+                      <button
+                        onClick={handleLoadMoreLeads}
+                        disabled={loadingMoreLeads}
+                        style={{
+                          padding: "7px 16px",
+                          borderRadius: "8px",
+                          background: "#2563eb",
+                          color: "#ffffff",
+                          border: "none",
+                          fontSize: "0.82rem",
+                          fontWeight: 600,
+                          cursor: loadingMoreLeads ? "not-allowed" : "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "7px",
+                          boxShadow: "0 2px 6px rgba(37,99,235,0.2)",
+                          transition: "all 0.15s ease",
+                          opacity: loadingMoreLeads ? 0.7 : 1,
+                        }}
+                      >
+                        {loadingMoreLeads ? (
+                          <>
+                            <i className="fas fa-spinner fa-spin"></i>
+                            <span>Loading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <i className="fas fa-arrow-down"></i>
+                            <span>Load More Leads (+25)</span>
+                          </>
+                        )}
+                      </button>
                     ) : (
-                      <>
-                        <i className="fas fa-arrow-down"></i>
-                        <span>Load More Leads (+25)</span>
-                      </>
+                      <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 500, display: "flex", alignItems: "center", gap: "6px" }}>
+                        <i className="fas fa-check-circle" style={{ color: "#22c55e" }}></i>
+                        <span>All {leads.length} leads loaded</span>
+                      </div>
                     )}
-                  </button>
-                ) : (
-                  <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 500, display: "flex", alignItems: "center", gap: "6px" }}>
-                    <i className="fas fa-check-circle" style={{ color: "#22c55e" }}></i>
-                    <span>All {leads.length} leads loaded</span>
                   </div>
                 )}
               </div>
-            )}
-          </div>
 
-          {/* Lead Details Drawer (Right Side) */}
-          {selectedLead && (
-            <div
-              style={{
-                width: "380px",
-                background: "#ffffff",
-                borderRadius: "16px",
-                border: "1px solid #e2e8f0",
-                padding: "24px",
-                boxShadow: "0 10px 25px -5px rgba(0,0,0,0.05)",
-                position: "sticky",
-                top: "84px",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
-                <div>
-                  <h3 style={{ margin: "0 0 4px 0", fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
-                    {selectedLead.name || "Lead Details"}
-                  </h3>
-                  <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
-                    ID: <span style={{ fontFamily: "monospace" }}>{selectedLead.id.slice(0, 10)}...</span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setSelectedLead(null)}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#94a3b8",
-                    cursor: "pointer",
-                    fontSize: "1rem",
-                    padding: "4px",
-                  }}
-                >
-                  <i className="fas fa-times"></i>
-                </button>
-              </div>
-
-              <div style={{ marginBottom: "16px" }}>
-                {renderStatusBadge(selectedLead.status)}
-              </div>
-
-              {/* Contact Information */}
-              <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "14px", marginBottom: "16px", border: "1px solid #f1f5f9" }}>
-                <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "8px" }}>
-                  Contact Information
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "0.85rem" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#1e293b" }}>
-                    <i className="fas fa-phone-alt" style={{ color: "#2563eb", width: "16px" }}></i>
-                    <span style={{ fontWeight: 600 }}>{selectedLead.contact || "N/A"}</span>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#1e293b" }}>
-                    <i className="fas fa-envelope" style={{ color: "#2563eb", width: "16px" }}></i>
-                    <span>{selectedLead.email || "N/A"}</span>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#1e293b" }}>
-                    <i className="fas fa-map-marker-alt" style={{ color: "#2563eb", width: "16px" }}></i>
-                    <span>{selectedLead.location || "N/A"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Business Details */}
-              <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "14px", marginBottom: "16px", border: "1px solid #f1f5f9" }}>
-                <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "8px" }}>
-                  Inquiry Details
-                </div>
-                <div style={{ fontSize: "0.84rem", color: "#334155", display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <div><strong>Company:</strong> {selectedLead.company || "N/A"}</div>
-                  <div><strong>Industry:</strong> {selectedLead.industry || "N/A"}</div>
-                  <div><strong>Source:</strong> {selectedLead.source || "Website Form"}</div>
-                </div>
-              </div>
-
-              {/* Message */}
-              <div style={{ marginBottom: "16px" }}>
-                <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "6px" }}>
-                  Message / Requirements
-                </div>
+              {/* Lead Details Drawer (Right Side) */}
+              {selectedLead && (
                 <div
                   style={{
+                    width: "380px",
                     background: "#ffffff",
+                    borderRadius: "16px",
                     border: "1px solid #e2e8f0",
-                    borderRadius: "10px",
-                    padding: "12px",
-                    fontSize: "0.85rem",
-                    color: "#1e293b",
-                    lineHeight: "1.5",
-                    maxHeight: "120px",
-                    overflowY: "auto",
-                    whiteSpace: "pre-wrap",
+                    padding: "24px",
+                    boxShadow: "0 10px 25px -5px rgba(0,0,0,0.05)",
+                    position: "sticky",
+                    top: "84px",
                   }}
                 >
-                  {selectedLead.message || "No message provided."}
-                </div>
-              </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
+                    <div>
+                      <h3 style={{ margin: "0 0 4px 0", fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
+                        {selectedLead.name || "Lead Details"}
+                      </h3>
+                      <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                        ID: <span style={{ fontFamily: "monospace" }}>{selectedLead.id.slice(0, 10)}...</span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setSelectedLead(null)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#94a3b8",
+                        cursor: "pointer",
+                        fontSize: "1rem",
+                        padding: "4px",
+                      }}
+                    >
+                      <i className="fas fa-times"></i>
+                    </button>
+                  </div>
 
-              {/* Internal Notes */}
-              <div style={{ marginBottom: "18px" }}>
-                <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "6px" }}>
-                  Internal Follow-up Notes
-                </div>
-                <textarea
-                  value={leadNotes}
-                  onChange={(e) => setLeadNotes(e.target.value)}
-                  placeholder="Add notes: e.g. Called client, requested proposal for ERP software..."
-                  rows={3}
-                  style={{
-                    width: "100%",
-                    borderRadius: "10px",
-                    border: "1.5px solid #cbd5e1",
-                    padding: "10px",
-                    fontSize: "0.82rem",
-                    outline: "none",
-                    fontFamily: "inherit",
-                  }}
-                />
-                <button
-                  onClick={handleSaveNotes}
-                  disabled={savingNotes}
-                  style={{
-                    marginTop: "6px",
-                    width: "100%",
-                    padding: "8px",
-                    borderRadius: "8px",
-                    background: "#0f172a",
-                    color: "#ffffff",
-                    border: "none",
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  {savingNotes ? "Saving Notes..." : "Save Internal Note"}
-                </button>
-              </div>
+                  <div style={{ marginBottom: "16px" }}>
+                    {renderStatusBadge(selectedLead.status)}
+                  </div>
 
-              {/* Delete / Spam */}
-              <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "14px", display: "flex", justifyContent: "space-between" }}>
-                <button
-                  onClick={() => handleDelete(selectedLead.id, selectedLead.name)}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#ef4444",
-                    fontSize: "0.8rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                  }}
-                >
-                  <i className="fas fa-trash-alt"></i> Delete Lead
-                </button>
-              </div>
+                  {/* Contact Information */}
+                  <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "14px", marginBottom: "16px", border: "1px solid #f1f5f9" }}>
+                    <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "8px" }}>
+                      Contact Information
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "0.85rem" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#1e293b" }}>
+                        <i className="fas fa-phone-alt" style={{ color: "#2563eb", width: "16px" }}></i>
+                        <span style={{ fontWeight: 600 }}>{selectedLead.contact || "N/A"}</span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#1e293b" }}>
+                        <i className="fas fa-envelope" style={{ color: "#2563eb", width: "16px" }}></i>
+                        <span>{selectedLead.email || "N/A"}</span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#1e293b" }}>
+                        <i className="fas fa-map-marker-alt" style={{ color: "#2563eb", width: "16px" }}></i>
+                        <span>{selectedLead.location || "N/A"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Business Details */}
+                  <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "14px", marginBottom: "16px", border: "1px solid #f1f5f9" }}>
+                    <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "8px" }}>
+                      Inquiry Details
+                    </div>
+                    <div style={{ fontSize: "0.84rem", color: "#334155", display: "flex", flexDirection: "column", gap: "6px" }}>
+                      <div><strong>Company:</strong> {selectedLead.company || "N/A"}</div>
+                      <div><strong>Industry:</strong> {selectedLead.industry || "N/A"}</div>
+                      <div><strong>Source:</strong> {selectedLead.source || "Website Form"}</div>
+                    </div>
+                  </div>
+
+                  {/* Message */}
+                  <div style={{ marginBottom: "16px" }}>
+                    <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "6px" }}>
+                      Message / Requirements
+                    </div>
+                    <div
+                      style={{
+                        background: "#ffffff",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "10px",
+                        padding: "12px",
+                        fontSize: "0.85rem",
+                        color: "#1e293b",
+                        lineHeight: "1.5",
+                        maxHeight: "120px",
+                        overflowY: "auto",
+                        whiteSpace: "pre-wrap",
+                      }}
+                    >
+                      {selectedLead.message || "No message provided."}
+                    </div>
+                  </div>
+
+                  {/* Internal Notes */}
+                  <div style={{ marginBottom: "18px" }}>
+                    <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "6px" }}>
+                      Internal Follow-up Notes
+                    </div>
+                    <textarea
+                      value={leadNotes}
+                      onChange={(e) => setLeadNotes(e.target.value)}
+                      placeholder="Add notes: e.g. Called client, requested proposal for ERP software..."
+                      rows={3}
+                      style={{
+                        width: "100%",
+                        borderRadius: "10px",
+                        border: "1.5px solid #cbd5e1",
+                        padding: "10px",
+                        fontSize: "0.82rem",
+                        outline: "none",
+                        fontFamily: "inherit",
+                      }}
+                    />
+                    <button
+                      onClick={handleSaveNotes}
+                      disabled={savingNotes}
+                      style={{
+                        marginTop: "6px",
+                        width: "100%",
+                        padding: "8px",
+                        borderRadius: "8px",
+                        background: "#0f172a",
+                        color: "#ffffff",
+                        border: "none",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {savingNotes ? "Saving Notes..." : "Save Internal Note"}
+                    </button>
+                  </div>
+
+                  {/* Delete / Spam */}
+                  <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "14px", display: "flex", justifyContent: "space-between" }}>
+                    <button
+                      onClick={() => handleDelete(selectedLead.id, selectedLead.name)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#ef4444",
+                        fontSize: "0.8rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                      }}
+                    >
+                      <i className="fas fa-trash-alt"></i> Delete Lead
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        </>
+          </>
         )}
 
         {/* Persistent Bottom Floating Pill when Disconnected */}
