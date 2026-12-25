@@ -27,25 +27,33 @@ export async function GET(req) {
 }
 
 function getTransporter() {
-  const smtpHost = process.env.SMTP_HOST || "smtpout.secureserver.net";
-  const smtpPort = Number(process.env.SMTP_PORT) || 465;
-  const smtpUser = process.env.SMTP_USER || "business@chittortech.in";
-  const smtpPass = process.env.SMTP_PASS;
+  const smtpHost = (process.env.SMTP_HOST || "smtpout.secureserver.net").trim();
+  const smtpPort = Number(String(process.env.SMTP_PORT || "465").trim()) || 465;
+  const smtpSecureEnv = (process.env.SMTP_SECURE || "").trim().toLowerCase();
+  const smtpSecure = smtpSecureEnv ? smtpSecureEnv === "true" : smtpPort === 465;
+  const smtpUser = (process.env.SMTP_USER || "business@chittortech.in").trim();
+  const smtpPass = (process.env.SMTP_PASS || "").trim();
+  const smtpFrom = (process.env.SMTP_FROM || "").trim() || `"ChittorTech Security" <${smtpUser}>`;
 
   if (!smtpPass) {
     throw new Error("Server SMTP_PASS environment variable is not configured.");
   }
 
-  return nodemailer.createTransport({
+  const transporter = nodemailer.createTransport({
     host: smtpHost,
     port: smtpPort,
-    secure: smtpPort === 465,
+    secure: smtpSecure,
     auth: {
       user: smtpUser,
       pass: smtpPass,
     },
-    tls: { rejectUnauthorized: false }
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+    tls: { rejectUnauthorized: false },
   });
+
+  return { transporter, smtpFrom, smtpUser };
 }
 
 // In-memory fallback for ultra-fast OTP verification
@@ -107,8 +115,10 @@ export async function POST(req) {
       }
 
       // Dispatch Clean Branded Web Admin OTP Email
+      let delivered = false;
+      let smtpFailureReason = "";
       try {
-        const transporter = getTransporter();
+        const { transporter, smtpFrom } = getTransporter();
         const htmlBody = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -152,27 +162,50 @@ export async function POST(req) {
 </html>`;
 
         await transporter.sendMail({
-          from: `"ChittorTech Security" <business@chittortech.in>`,
+          from: smtpFrom,
           to: "kushsharma.cor@gmail.com, lavsharma.cor@gmail.com",
           subject: `🔐 ChittorTech Admin 2FA Code: ${otp}`,
           html: htmlBody,
         });
+        delivered = true;
       } catch (mailErr) {
-        console.warn("SMTP 2FA dispatch error:", mailErr.message);
+        smtpFailureReason = `${mailErr.code || "SMTP_ERROR"}: ${mailErr.message}`;
+        console.error("SMTP 2FA dispatch error:", smtpFailureReason);
         // Resilient Fallback to Google Apps Script Email Engine
         try {
-          await fetch("https://script.google.com/macros/s/AKfycbw3HX0WJnCd93uFc3j8dxdH0g4h1HCOTgUwumb0akAUYjx211OalMmOl9Al96kV6OEU/exec", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: "ChittorTech Administrator",
-              email: "kushsharma.cor@gmail.com",
-              contact: "N/A",
-              message: `Your ChittorTech Admin 2FA Code is: ${otp} (Valid for 5 minutes).`,
-              source: "Admin Portal 2FA",
-            }),
-          });
-        } catch (gasErr) {}
+          const gasRes = await fetch(
+            "https://script.google.com/macros/s/AKfycbw3HX0WJnCd93uFc3j8dxdH0g4h1HCOTgUwumb0akAUYjx211OalMmOl9Al96kV6OEU/exec",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: "ChittorTech Administrator",
+                email: "kushsharma.cor@gmail.com",
+                contact: "N/A",
+                message: `Your ChittorTech Admin 2FA Code is: ${otp} (Valid for 5 minutes).`,
+                source: "Admin Portal 2FA",
+              }),
+            }
+          );
+          if (gasRes.ok) {
+            const gasText = await gasRes.text();
+            if (!gasText.includes("<html") && !gasText.includes("error")) {
+              delivered = true;
+            }
+          }
+        } catch (gasErr) {
+          console.error("Apps Script 2FA fallback error:", gasErr.message);
+        }
+      }
+
+      if (!delivered) {
+        return NextResponse.json(
+          {
+            status: "error",
+            msg: "Unable to dispatch verification code email right now. Please verify mail transport configuration and retry.",
+          },
+          { status: 502 }
+        );
       }
 
       return NextResponse.json({
@@ -280,9 +313,9 @@ export async function POST(req) {
       }
 
       try {
-        const transporter = getTransporter();
+        const { transporter, smtpFrom } = getTransporter();
         await transporter.sendMail({
-          from: `"ChittorTech Security" <business@chittortech.in>`,
+          from: smtpFrom,
           to: "kushsharma.cor@gmail.com, lavsharma.cor@gmail.com",
           subject: `🔑 ChittorTech Master Admin Key Recovery`,
           html: `<div style="font-family: -apple-system, sans-serif; padding: 24px; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; max-width: 500px; margin: 20px auto;">

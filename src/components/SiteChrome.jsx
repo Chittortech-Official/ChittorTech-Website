@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Chatbot from "@/components/Chatbot";
@@ -11,14 +11,18 @@ import WhatsAppFloatingWidget from "@/components/WhatsAppFloatingWidget";
 import AnalyticsTracker from "@/components/AnalyticsTracker";
 
 /**
- * Separates the standalone Verification Portal (/verify, /verify/v/[token])
- * from the main ChittorTech marketing chrome so zero marketing headers,
- * footers, announcement strips, WhatsApp buttons, Trust Center widgets,
- * chatbots, modals, or tracking scripts mount on verification routes.
+ * Separates the standalone Verification Portal (/verify, /verify/v/[token],
+ * and verify.chittortech.in host rewrites) from the main ChittorTech marketing chrome
+ * so zero marketing headers, footers, announcement strips, WhatsApp buttons,
+ * Trust Center widgets, chatbots, modals, or tracking scripts mount on verification routes.
  */
 export default function SiteChrome({ children }) {
   const pathname = usePathname() || "";
-  const isVerifyPortal = pathname === "/verify" || pathname.startsWith("/verify/");
+  const segments = useSelectedLayoutSegments();
+  const isVerifyPortal =
+    segments[0] === "verify" ||
+    pathname === "/verify" ||
+    pathname.startsWith("/verify/");
 
   if (isVerifyPortal) {
     return <main>{children}</main>;
@@ -37,4 +41,3 @@ export default function SiteChrome({ children }) {
     </>
   );
 }
-
