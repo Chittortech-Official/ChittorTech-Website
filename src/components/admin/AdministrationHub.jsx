@@ -74,6 +74,7 @@ export default function AdministrationHub() {
   const [notice, setNotice] = useState(null);
   const [reinstateTarget, setReinstateTarget] = useState(null);
   const [reinstateReason, setReinstateReason] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const [docForm, setDocForm] = useState({
     type: "ICC",
@@ -307,6 +308,32 @@ export default function AdministrationHub() {
       });
       setReinstateTarget(null);
       setReinstateReason("");
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || busy) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const id = deleteTarget.id || deleteTarget.docId;
+      const res = await fetch(`/api/admin/credentials/documents/${id}`, {
+        method: "DELETE",
+        headers: getAdminHeaders(),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setNotice({ type: "danger", msg: json?.error || "Permanent deletion failed." });
+        return;
+      }
+      setNotice({
+        type: "success",
+        msg: `Revoked credential ${deleteTarget.docRefNumber} has been permanently deleted.`,
+      });
+      setDeleteTarget(null);
+      await loadAll();
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -601,16 +628,25 @@ export default function AdministrationHub() {
                       <button type="button" onClick={() => handleStatusChange(d.id, "revoked")} style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #fecaca", background: "#fef2f2", color: "#991b1b", fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}>Revoke</button>
                     )}
                     {d.status === "revoked" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setReinstateTarget(d);
-                          setReinstateReason("");
-                        }}
-                        style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #bbf7d0", background: "#f0fdf4", color: "#166534", fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}
-                      >
-                        Reinstate
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReinstateTarget(d);
+                            setReinstateReason("");
+                          }}
+                          style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #bbf7d0", background: "#f0fdf4", color: "#166534", fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}
+                        >
+                          Reinstate
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(d)}
+                          style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #fecaca", background: "#fef2f2", color: "#b91c1c", fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}
+                        >
+                          Delete
+                        </button>
+                      </>
                     )}
                   </td>
                 </tr>
@@ -730,6 +766,63 @@ export default function AdministrationHub() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-modal-title"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(15, 23, 42, 0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+          }}
+        >
+          <div
+            style={{
+              ...CARD_STYLE,
+              width: "100%",
+              maxWidth: "440px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px",
+            }}
+          >
+            <h3 id="delete-modal-title" style={{ fontSize: "1rem", fontWeight: 800, margin: 0, color: "#991b1b" }}>
+              Permanently Delete Revoked Credential
+            </h3>
+            <p style={{ fontSize: "0.84rem", color: "#0f172a", margin: 0, lineHeight: 1.5 }}>
+              You are about to permanently delete <strong>{deleteTarget.docRefNumber}</strong> for{" "}
+              <strong>{deleteTarget.recipientFullName}</strong>.
+            </p>
+            <p style={{ fontSize: "0.8rem", color: "#b91c1c", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", padding: "10px 12px", margin: 0, lineHeight: 1.45 }}>
+              <strong>Warning:</strong> This action is irreversible. The credential record, archived PDF, verification indexes, and document verification history will be permanently removed.
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDeleteTarget(null)}
+                style={{ padding: "8px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#334155", fontSize: "0.8rem", fontWeight: 700, cursor: "pointer" }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleConfirmDelete}
+                style={{ padding: "8px 16px", borderRadius: "8px", border: "none", background: "#b91c1c", color: "#ffffff", fontSize: "0.8rem", fontWeight: 700, cursor: "pointer" }}
+              >
+                {busy ? "Deleting..." : "Permanently Delete"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
